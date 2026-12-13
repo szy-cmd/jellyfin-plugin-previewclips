@@ -31,12 +31,18 @@ function Starts($file, $tag) {
 function Agree($a, $b) { @($a | Where-Object { $x = $_; @($b | Where-Object { [math]::Abs($_ - $x) -lt 30 }).Count -gt 0 }).Count }
 
 $rows = @()
+$tiers = @('quick', 'finalists') + $(if ($SkipFull) { @() } else { @('full') })
+$total = $films.Count * $tiers.Count
+$done = 0
+$clock = [Diagnostics.Stopwatch]::StartNew()
 foreach ($f in $films) {
     Write-Host "=== $($f.Name)"
     $sizeGb = (Get-Item -LiteralPath $f.File).Length / 1GB
     $t = @{}
     $notes = @()
-    foreach ($tier in @('quick', 'finalists') + $(if ($SkipFull) { @() } else { @('full') })) {
+    foreach ($tier in $tiers) {
+        $eta = if ($done) { [TimeSpan]::FromSeconds($clock.Elapsed.TotalSeconds / $done * ($total - $done)).ToString('mm\:ss') } else { '?' }
+        Write-Progress -Activity 'Tier comparison' -Status ("Film {0}/{1}: {2} - {3}   (elapsed {4:mm\:ss}, ~{5} left)" -f ([array]::IndexOf($films, $f) + 1), $films.Count, $f.Name, $tier, $clock.Elapsed, $eta) -PercentComplete ([int](100 * $done / $total))
         $args = @($f.File, '--out', $out, '--db', $Database, '--item', $f.Item)
         if ($tier -ne 'full') { $args += "--$tier" }
         if ($tier -ne 'finalists') { $args += '--plan-only' }
@@ -46,6 +52,7 @@ foreach ($f in $films) {
         $t[$tier] = $sw.Elapsed.TotalSeconds
         $notes += $log | Where-Object { $_ -match 'note:' } | ForEach-Object { ($_ -replace '^\s*note:\s*', '').Trim() }
         $log | Where-Object { $_ -match 'finalists:|loudness:|render:' } | Write-Host
+        $done++
     }
     $q = Starts $f.File 'quick'; $fi = Starts $f.File 'finalists'
     $row = [ordered]@{
@@ -64,6 +71,7 @@ foreach ($f in $films) {
     $rows += [pscustomobject]$row
 }
 
+Write-Progress -Activity 'Tier comparison' -Completed
 $md = @('# Tier comparison', '', "Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Agree = finalist segments within 30 s of a full-analysis segment.", '')
 $md += '| Film | Size | Quick | Finalists (default) | Finalists time | Full (reference) | Full time | Agree | Notes |'
 $md += '|---|---|---|---|---|---|---|---|---|'
