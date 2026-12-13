@@ -13,3 +13,6 @@ docs/prototype/media/
 
 # Personal test film lists (library paths stay private)
 *.local.json
+
+# Private notes with real film titles (never published)
+docs/private/
