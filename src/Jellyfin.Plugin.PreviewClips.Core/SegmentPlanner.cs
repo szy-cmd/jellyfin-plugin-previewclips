@@ -212,7 +212,7 @@ public static partial class SegmentPlanner
     public sealed record ScoreComponent(string Name, float[] Values, float Weight);
 
     /// <summary>
-    /// Weights favour pace (scene cuts + motion = 55 %) over sound (30 %) and colour (15 %):
+    /// Weights favour pace (scene cuts 35 % + motion 30 % = 65 %) over sound (25 %) and colour (10 %):
     /// trailers are cut from busy, fast-moving moments. Missing signals are simply left out.
     /// </summary>
     public static IReadOnlyList<ScoreComponent> ScoreComponents(MovieSignals s, int seconds, List<string>? notes = null)
@@ -235,7 +235,7 @@ public static partial class SegmentPlanner
             var dens = Smooth(density, 5);
             if (Variance(dens) > 1e-4)
             {
-                parts.Add(new("cuts", Ranks(dens), 0.30f));
+                parts.Add(new("cuts", Ranks(dens), 0.35f));
             }
             else
             {
@@ -255,10 +255,10 @@ public static partial class SegmentPlanner
                 sat[t] = s.ThumbLuma[i] < DarkLuma ? 0 : s.ThumbSaturation[i];
             }
 
-            parts.Add(new("motion", Ranks(change), 0.25f));
+            parts.Add(new("motion", Ranks(change), 0.30f));
             if (Math.Sqrt(Variance(s.ThumbSaturation)) >= 2.0)
             {
-                parts.Add(new("colour", Ranks(sat), 0.15f));
+                parts.Add(new("colour", Ranks(sat), 0.10f));
             }
             else
             {
@@ -278,7 +278,7 @@ public static partial class SegmentPlanner
                 loud[t] = t < s.LoudnessDb.Length ? Math.Clamp(s.LoudnessDb[t], -70f, 0f) : -70f;
             }
 
-            parts.Add(new("sound", Ranks(Smooth(loud, 2)), 0.30f));
+            parts.Add(new("sound", Ranks(Smooth(loud, 2)), 0.25f));
         }
         else
         {

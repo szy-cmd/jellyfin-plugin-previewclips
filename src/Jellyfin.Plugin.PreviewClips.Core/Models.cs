@@ -49,7 +49,7 @@ public sealed record ClipSettings
     public string PreferredAudioLanguage { get; init; } = string.Empty;
 
     /// <summary>How much sound counts when choosing between candidate moments (0 = pace only).</summary>
-    public double SoundWeight { get; init; } = 0.35;
+    public double SoundWeight { get; init; } = 0.25;
 
     public double SegmentLength => ClipLengthSeconds / Math.Max(1, SegmentCount);
 }

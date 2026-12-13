@@ -283,7 +283,7 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
   - An on/off switch: "Make a preview clip for this movie".
   - A status line: "picked automatically" / "adjusted by hand · Back to automatic". Custom is a state, not a mode to choose.
   - Steppers labelled "3 × 10 s each". The zone legend is dropped; the timeline labels the zones itself.
-- **Liveliness weights:** pace (cuts 30 % + motion 25 %), sound 30 %, colour 15 %. The minimum gap scales with the film so segments spread out.
+- **Liveliness weights:** pace first, at 65 % (cuts 35 % + motion 30 %), then sound 25 % and colour 10 %. When choosing between candidate moments, sound counts 25 %. The minimum gap scales with the film so segments spread out.
 
 ## 8c. Library flow (agreed 2026-12-13)
 1. **Settings tab:** choose libraries (only checked ones are covered), style (Lively / Balanced / Calm), clip shape, spoiler safety, quality.
@@ -293,6 +293,10 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
 5. The work runs as a Jellyfin task, so it continues if the page is closed and the list rebuilds from server state when reopened.
 6. **After the first batch,** new or replaced movies are planned and rendered automatically (setting: *Render new movies automatically*, default on).
 7. **Edit** opens the per-movie editor (section 6).
+
+## 8d. Priorities (agreed 2026-12-13)
+The product is the **scheduled task**: pick a library, run it, and it finds the liveliest (pace-first) moments and renders clips with no review needed. The Movies list (hover, Skip, Start) and the per-movie editor are optional extras for people who want to look or adjust.
+Build order: **Phase 2** = Settings + scheduled task end to end. **Phase 3** = Movies list. **Phase 4** = editor.
 
 ## 9. Phases
 | Phase | Delivers | Your checkpoint |
