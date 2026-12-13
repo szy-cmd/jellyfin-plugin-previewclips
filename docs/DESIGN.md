@@ -268,6 +268,8 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
 - **To do:** some WEB sources have black bars baked into the picture (Film C, an IMAX WEB release). Add `cropdetect` on a few frames and crop before scaling.
 - **Editor UX:** the timeline opens zoomed to the spoiler-safe part, because on a full 2-hour timeline a 7.5 s segment is a hairline. Zoom steps go whole film → safe part → 2× / 4× / 8×.
 
+- **Don't trust `TrickplayInfos.ThumbnailCount`:** for 10 of 63 movies Jellyfin stored the number of tile *sheets* (e.g. 8) instead of thumbnails (≈780). Always count from the sheets on disk.
+
 ## 8b. Editor decisions after user review (2026-12-13)
 - **Segments are fixed-length markers:** 3 × 10 s by default, 8 at most. Dragging only moves a marker. Clicking the filmstrip moves the selected one there. Changing one segment's length is an advanced option on its card.
 - **Large stage on top, timeline below.** The stage shows the selected segment:

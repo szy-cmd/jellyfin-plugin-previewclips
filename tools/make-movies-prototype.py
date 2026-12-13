@@ -31,11 +31,19 @@ def ff(args):
 def tile(movie_path, tp, t, dest):
     """Crops the trickplay thumbnail that covers time t (seconds)."""
     folder = os.path.join(os.path.splitext(movie_path)[0] + ".trickplay", f"{tp['w']} - {tp['cols']}x{tp['rows']}")
-    idx = min(int(t * 1000 // tp["interval"]), tp["count"] - 1)
+    # Don't trust ThumbnailCount: for some items Jellyfin stores the number of sheets there.
+    # The sheets on disk are the truth; clamp to the last one that exists.
+    idx = int(t * 1000 // tp["interval"])
     per = tp["cols"] * tp["rows"]
+    sheets = sorted(int(f[:-4]) for f in os.listdir(folder) if f[:-4].isdigit())
+    if idx // per > sheets[-1]:
+        idx = sheets[-1] * per + per - 1
     sheet = os.path.join(folder, f"{idx // per}.jpg")
     x, y = (idx % per) % tp["cols"] * tp["w"], (idx % per) // tp["cols"] * tp["h"]
     ff(["-i", sheet, "-vf", f"crop={tp['w']}:{tp['h']}:{x}:{y}", "-q:v", "4", dest])
+
+
+STAMP = str(int(time.time()))
 
 
 def main():
@@ -62,7 +70,7 @@ def main():
         os.makedirs(d, exist_ok=True)
         if poster and os.path.exists(poster):
             ff(["-i", poster, "-vf", "scale=120:-2", "-q:v", "5", os.path.join(d, "poster.jpg")])
-            m["poster"] = f"media/movies/{mid}/poster.jpg"
+            m["poster"] = f"media/movies/{mid}/poster.jpg?v={STAMP}"
         if folders[os.path.dirname(path)] > 1:
             m["status"], m["reason"] = "attention", "Shares a folder with other movies, so Jellyfin ignores trailers for it."
         elif not w or not os.path.exists(path):
@@ -81,7 +89,7 @@ def main():
                     for j, off in enumerate((0, s["Length"] / 2, s["Length"] - 0.5)):
                         f = os.path.join(d, f"s{k}_{j}.jpg")
                         tile(path, tp, start + off, f)
-                        frames.append(f"media/movies/{mid}/s{k}_{j}.jpg")
+                        frames.append(f"media/movies/{mid}/s{k}_{j}.jpg?v={STAMP}")
                     m["segments"].append({"start": start, "length": s["Length"], "score": s.get("Score", 0), "frames": frames})
         movies.append(m)
     bar(len(rows), len(rows), "done", t0)
