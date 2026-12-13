@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Jellyfin.MediaEncoding.Keyframes" Version="12.2.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.*" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.*" />
   </ItemGroup>
 
   <ItemGroup>
