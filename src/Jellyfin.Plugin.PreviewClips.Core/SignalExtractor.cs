@@ -320,7 +320,7 @@ public sealed class SignalExtractor
         return found.OrderBy(f => f.Item2 >= preferredWidth ? f.Item2 : int.MaxValue - f.Item2).First();
     }
 
-    internal static string Tail(string s, int max = 1500) => s.Length <= max ? s.Trim() : s[^max..].Trim();
+    public static string Tail(string s, int max = 1500) => s.Length <= max ? s.Trim() : s[^max..].Trim();
 
     private static bool TryValue(string line, string key, out float value)
     {

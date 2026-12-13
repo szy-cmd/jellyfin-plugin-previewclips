@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Controllers and hosted services; provided by the server at runtime. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Jellyfin.Plugin.PreviewClips.Core\Jellyfin.Plugin.PreviewClips.Core.csproj" />
   </ItemGroup>
 

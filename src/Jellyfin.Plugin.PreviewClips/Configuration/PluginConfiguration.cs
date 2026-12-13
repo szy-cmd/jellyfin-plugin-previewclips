@@ -23,8 +23,14 @@ public enum ExistingTrailerMode
 /// <summary>Global settings; defaults follow docs/DESIGN.md section 4.</summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
-    /// <summary>Library (virtual folder) ids to cover. Empty means "all movie libraries".</summary>
+    /// <summary>Library (virtual folder) ids to cover. Empty means nothing is covered yet.</summary>
     public string[] LibraryIds { get; set; } = [];
+
+    /// <summary>After the first Start, new and replaced movies get clips without asking.</summary>
+    public bool AutoRenderNew { get; set; } = true;
+
+    /// <summary>Set by the first Start; until then nothing is rendered automatically.</summary>
+    public bool FirstBatchStarted { get; set; }
 
     public int ClipLengthSeconds { get; set; } = 30;
 
@@ -56,4 +62,21 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Maximum renders running at once.</summary>
     public int MaxParallelRenders { get; set; } = 1;
+
+    /// <summary>The settings in the form the clip engine uses.</summary>
+    public Core.ClipSettings ToClipSettings() => new()
+    {
+        ClipLengthSeconds = Math.Clamp(ClipLengthSeconds, 5, 120),
+        SegmentCount = Math.Clamp(SegmentCount, 1, 8),
+        SkipStartSeconds = Math.Max(0, SkipStartSeconds),
+        SpoilerLimitPercent = Math.Clamp(SpoilerLimitPercent, 5, 100),
+        SkipCredits = SkipCredits,
+        SkipIntroSegments = SkipIntroSegments,
+        MinGapSeconds = Math.Max(0, MinGapSeconds),
+        OutputHeight = OutputHeight is 480 or 720 or 1080 ? OutputHeight : 720,
+        Crf = Quality switch { QualityPreset.Small => 27, QualityPreset.High => 20, _ => 23 },
+        AudioBitrateKbps = Math.Clamp(AudioBitrateKbps, 64, 320),
+        NormalizeLoudness = NormalizeLoudness,
+        FadeSeconds = Math.Clamp(FadeSeconds, 0, 2),
+    };
 }
