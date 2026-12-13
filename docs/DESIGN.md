@@ -285,6 +285,15 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
   - Steppers labelled "3 × 10 s each". The zone legend is dropped; the timeline labels the zones itself.
 - **Liveliness weights:** pace (cuts 30 % + motion 25 %), sound 30 %, colour 15 %. The minimum gap scales with the film so segments spread out.
 
+## 8c. Library flow (agreed 2026-12-13)
+1. **Settings tab:** choose libraries (only checked ones are covered), style (Lively / Balanced / Calm), clip shape, spoiler safety, quality.
+2. **Planning is automatic and cheap.** The scheduled task (nightly + after library scans) plans every movie in the checked libraries: trickplay + keyframes ≈1 s, then finalist sound ≈5 s. It renders nothing until the first **Start**.
+3. **Movies tab = one list.** Hovering (or tapping) a title shows a card with its segments as trickplay frames, instant, plus **Skip**, **Edit** and play-a-segment. There is no per-movie Approve: looking without changing anything counts as fine.
+4. **One Start button** renders everything not skipped. The list then shows the batch: *Working on now* (with progress) at the top, then *Up next*, *Done*, and *Needs attention* (no trickplay, shared folder, errors). Finished movies slide down into Done.
+5. The work runs as a Jellyfin task, so it continues if the page is closed and the list rebuilds from server state when reopened.
+6. **After the first batch,** new or replaced movies are planned and rendered automatically (setting: *Render new movies automatically*, default on).
+7. **Edit** opens the per-movie editor (section 6).
+
 ## 9. Phases
 | Phase | Delivers | Your checkpoint |
 |---|---|---|
