@@ -13,7 +13,7 @@ function camel(v) {
 
 /** Authenticated URL usable in <img>/<video>/fetch (those can't send the auth header). */
 function url(path, params = {}) {
-  return ApiClient.getUrl(path, { ...params, api_key: ApiClient.accessToken() });
+  return ApiClient.getUrl(path, { ...params, ApiKey: ApiClient.accessToken() });
 }
 
 function queryId() {

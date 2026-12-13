@@ -60,7 +60,6 @@
 </div>
 <style>
 .pcm [hidden] { display: none !important; }
-.pcm /* Same look as the editor prototype: Jellyfin's dark dashboard. */
 .pcm {
   --bg: #101010;
   --card: #1c1c1c;
@@ -79,7 +78,6 @@
 .pcm button { font: inherit; color: inherit; }
 .pcm h1 { margin: 0; font-size: 1.5rem; font-weight: 500; }
 .pcm .ml-page { max-width: 1100px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px; }
-.pcm /* header */
 .ml-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .pcm .ml-brand { display: flex; align-items: center; gap: 24px; }
 .pcm .ml-tabs { display: flex; gap: 4px; }
@@ -96,7 +94,6 @@
 .pcm .ml-btn-quiet:hover { background: #2e2e2e; }
 .pcm .ml-icon-btn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; color: var(--muted); }
 .pcm .ml-icon-btn:hover { background: var(--card-2); color: var(--text); }
-.pcm /* summary */
 .ml-summary { background: var(--card); border-radius: var(--radius); padding: 14px 18px; display: grid; gap: 8px; }
 .pcm .ml-summary-text { margin: 0; font-size: 1.05rem; }
 .pcm .ml-hint { margin: 0; color: var(--muted); font-size: .88rem; }
@@ -104,7 +101,6 @@
 .pcm .ml-overall-bar { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
 .pcm .ml-overall-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #aa5cc3, var(--accent)); transition: width .4s ease; }
 .pcm .ml-overall-row { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .88rem; }
-.pcm /* groups (accordion) */
 .ml-groups { display: grid; gap: 12px; }
 .pcm .ml-group { background: var(--card); border-radius: var(--radius); overflow: hidden; }
 .pcm .ml-group-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: transparent; border: 0; cursor: pointer; text-align: left; }
@@ -119,7 +115,6 @@
 .pcm .ml-group-inner { overflow: hidden; }
 .pcm .ml-group.working { box-shadow: inset 3px 0 0 var(--accent); }
 .pcm .ml-group.attention .ml-group-title { color: var(--warn); }
-.pcm /* rows */
 .ml-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); cursor: default; position: relative; background: var(--card); }
 .pcm .ml-row:hover, .pcm .ml-row.is-active { background: #222; }
 .pcm .ml-poster { width: 36px; height: 54px; border-radius: 4px; object-fit: cover; background: var(--card-2); display: block; }
@@ -136,11 +131,9 @@
 .pcm .ml-badge.done { background: rgba(82,181,75,.15); color: var(--ok); }
 .pcm .ml-badge.queued { background: var(--card-2); color: var(--muted); }
 .pcm .ml-badge.skip { background: var(--card-2); color: var(--muted); }
-.pcm /* per-row progress (Working on now) */
 .ml-progress { grid-column: 2 / -1; height: 4px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-top: -2px; }
 .pcm .ml-progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
 .pcm .ml-row.working { grid-template-rows: auto auto; }
-.pcm /* hover card */
 .ml-card { position: fixed; z-index: 10; width: 520px; max-width: calc(100vw - 24px); background: #1f1f1f; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.6); padding: 14px; display: grid; gap: 12px; animation: ml-pop .12s ease-out; }
 from { opacity: 0; transform: translateY(4px); }
 to { opacity: 1; transform: none; }

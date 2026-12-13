@@ -7,7 +7,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const STATUS = { New: 'new', Planned: 'planned', Skipped: 'skipped', Attention: 'attention', Failed: 'failed', Queued: 'queued', Rendering: 'working', Done: 'done' };
 
 function url(path, params = {}) {
-  return ApiClient.getUrl(path, { ...params, api_key: ApiClient.accessToken() });
+  return ApiClient.getUrl(path, { ...params, ApiKey: ApiClient.accessToken() });
 }
 
 /** Trickplay frame at time t as a CSS background (sheets are always padded to a full grid). */
@@ -34,7 +34,9 @@ export default function (view) {
   const open = { new: true, ready: true, skipped: false, attention: false, working: true, queued: true, done: true };
   const groupEls = new Map(), rowEls = new Map();
 
-  const running = () => task.state === 'Running' || movies.some((m) => m.status === 'queued' || m.status === 'working');
+  // Rendering = something is queued or being rendered. The task running with nothing queued is only analysing.
+  const running = () => movies.some((m) => m.status === 'queued' || m.status === 'working');
+  const analysing = () => task.state === 'Running' && !running();
 
   async function load() {
     try {
@@ -47,7 +49,7 @@ export default function (view) {
       $('mlSummaryText').textContent = 'Could not load the movie list.';
     }
     clearTimeout(poll);
-    if (running() || movies.some((m) => m.status === 'new')) poll = setTimeout(load, running() ? 2500 : 6000);
+    if (running() || analysing() || movies.some((m) => m.status === 'new')) poll = setTimeout(load, running() || analysing() ? 2500 : 6000);
   }
 
   // ------------------------------------------------------------------ groups
@@ -182,13 +184,15 @@ export default function (view) {
     const busy = running();
     $('mlIntro').hidden = busy;
     $('mlOverall').hidden = !busy;
-    $('mlStart').disabled = busy || planned + n('failed') === 0;
+    $('mlStart').disabled = busy || analysing() || planned + n('failed') === 0;
     $('mlStart').textContent = busy ? 'Rendering…' : `Start (${planned + n('failed')})`;
     $('mlIntro').innerHTML = !librariesChosen ? 'Choose your libraries in Settings first.'
       : firstBatch ? 'New movies get clips automatically. Movies listed under <b>No clip yet</b> are rendered on the next run, or press <b>Start</b> to do it now.'
       : 'Each movie below already has its liveliest moments picked. Hover a title (or tap it) to see them. Skip any you don’t want, then press <b>Start</b>. Movies you add later get clips automatically.';
     if (!busy) {
+      const prog = task.progress != null ? ` (${Math.round(task.progress * 4)} %)` : '';
       $('mlSummaryText').innerHTML = !librariesChosen ? 'Preview Clips isn’t covering any library yet.'
+        : analysing() ? `Picking moments…${prog} &middot; <b>${planned}</b> ready so far` + (fresh ? ` &middot; ${fresh} to go` : '')
         : `<b>${planned}</b> ready for a preview clip` + (done ? ` &middot; ${done} done` : '') + (skipped ? ` &middot; ${skipped} skipped` : '')
           + (fresh ? ` &middot; ${fresh} being analysed` : '') + (attention ? ` &middot; <span style="color:var(--warn)">${attention} need attention</span>` : '');
       return;

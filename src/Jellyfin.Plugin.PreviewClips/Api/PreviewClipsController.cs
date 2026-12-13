@@ -146,7 +146,7 @@ public sealed class PreviewClipsController : ControllerBase
             Source = $"{src.Width}×{src.Height}" + (src.IsHdr ? " HDR" : string.Empty),
             Status = rec.Status.ToString(),
             Thumb = new { Interval = tiles.Value.Interval, tiles.Value.TilesX, tiles.Value.TilesY, W = tiles.Value.Width, Count = signals.ThumbLuma.Length },
-            Settings = new { ClipLength = settings.ClipLengthSeconds, Segments = settings.SegmentCount, MaxSegments = 8, SkipStart = settings.SkipStartSeconds, SpoilerPct = settings.SpoilerLimitPercent, MinGap = settings.MinGapSeconds },
+            Settings = new { ClipLength = settings.ClipLengthSeconds, Segments = settings.SegmentCount, MaxSegments = 8, SkipStart = settings.SkipStartSeconds, SpoilerPct = settings.SpoilerLimitPercent, MinGap = settings.MinGapSeconds, Height = Plugin.Instance.Configuration.OutputHeight },
             rec.CreditsStart,
             rec.IntroEnd,
             ScoreStep,

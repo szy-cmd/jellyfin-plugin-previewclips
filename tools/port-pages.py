@@ -15,6 +15,7 @@ WEB = os.path.join(REPO, "src", "Jellyfin.Plugin.PreviewClips", "Web")
 
 def scope_css(css, scope):
     """Prefixes every selector with the scope class (handles @media blocks)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     css = css.replace("[hidden] { display: none !important; }", "")
     css = css.replace(":root {", scope + " {")
     css = re.sub(r"html, body \{", scope + " {", css)
@@ -138,7 +139,7 @@ function camel(v) {
 
 /** Authenticated URL usable in <img>/<video>/fetch (those can't send the auth header). */
 function url(path, params = {}) {
-  return ApiClient.getUrl(path, { ...params, api_key: ApiClient.accessToken() });
+  return ApiClient.getUrl(path, { ...params, ApiKey: ApiClient.accessToken() });
 }
 
 function queryId() {
