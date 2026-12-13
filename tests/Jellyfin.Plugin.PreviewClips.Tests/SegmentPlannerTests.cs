@@ -25,7 +25,7 @@ public class SegmentPlannerTests
         var settings = new ClipSettings { SpoilerLimitPercent = 40, SkipStartSeconds = 180 };
         var plan = SegmentPlanner.Plan(s, settings, new Exclusions { CreditsStart = 5700 });
 
-        Assert.Equal(4, plan.Segments.Count);
+        Assert.Equal(3, plan.Segments.Count);
         Assert.All(plan.Segments, seg =>
         {
             Assert.True(seg.Start >= 180);

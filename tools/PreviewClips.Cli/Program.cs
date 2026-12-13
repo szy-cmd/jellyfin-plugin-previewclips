@@ -32,7 +32,7 @@ string tag = Opt("--tag", Flag("--quick") ? "quick" : "full");
 var settings = new ClipSettings
 {
     ClipLengthSeconds = double.Parse(Opt("--length", "30"), inv),
-    SegmentCount = int.Parse(Opt("--segments", "4"), inv),
+    SegmentCount = int.Parse(Opt("--segments", "3"), inv),
     SpoilerLimitPercent = double.Parse(Opt("--spoiler", "45"), inv),
     OutputHeight = int.Parse(Opt("--height", "720"), inv),
     Crf = int.Parse(Opt("--crf", "23"), inv),
@@ -143,7 +143,7 @@ foreach (var n in plan.Notes)
 
 File.WriteAllText(
     Path.Combine(outDir, $"{baseName}.{tag}.plan.json"),
-    JsonSerializer.Serialize(new { plan.Segments, plan.AllowedRange, plan.Notes, exclusions, DurationSeconds = source.DurationSeconds, ScoreStep = 5, Score = Downsample(plan.ScorePerSecond, 5) }, new JsonSerializerOptions { WriteIndented = true }));
+    JsonSerializer.Serialize(new { plan.Segments, plan.AllowedRange, plan.Notes, exclusions, DurationSeconds = source.DurationSeconds, ScoreStep = 5, Score = Downsample(plan.ScorePerSecond, 5), Components = SegmentPlanner.ScoreComponents(planSignals, plan.ScorePerSecond.Length).ToDictionary(c => c.Name, c => Downsample(c.Values, 5)) }, new JsonSerializerOptions { WriteIndented = true }));
 
 if (!Flag("--plan-only"))
 {

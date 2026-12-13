@@ -51,6 +51,10 @@ public static partial class SegmentPlanner
         var prefix = Prefix(score);
         var segments = new List<ClipSegment>(count);
         double zoneLen = allowed.Length / count;
+
+        // Spread the clip out: neighbours are at least a quarter-zone apart (or the configured gap),
+        // as long as each zone still has room for a segment.
+        gap = Math.Max(gap, Math.Min(zoneLen * 0.25, zoneLen - segLen));
         for (int k = 0; k < count; k++)
         {
             double zs = allowed.Start + (k * zoneLen) + (k > 0 ? gap / 2 : 0);
@@ -119,26 +123,17 @@ public static partial class SegmentPlanner
             .Select(c => (double?)c.Start)
             .FirstOrDefault();
 
-    /// <summary>Combined 0..1 score per second (exposed for the UI's score curve).</summary>
-    public static float[] ScorePerSecond(MovieSignals s, int seconds, List<string>? notes = null)
+    /// <summary>One ranked signal (0..1 per second) and its weight in the liveliness score.</summary>
+    public sealed record ScoreComponent(string Name, float[] Values, float Weight);
+
+    /// <summary>
+    /// Weights favour pace (scene cuts + motion = 55 %) over sound (30 %) and colour (15 %):
+    /// trailers are cut from busy, fast-moving moments. Missing signals are simply left out.
+    /// </summary>
+    public static IReadOnlyList<ScoreComponent> ScoreComponents(MovieSignals s, int seconds, List<string>? notes = null)
     {
         seconds = Math.Max(1, seconds);
-        var parts = new List<(float[] Values, float Weight)>();
-
-        if (s.LoudnessDb.Length > 0)
-        {
-            var loud = new float[seconds];
-            for (int t = 0; t < seconds; t++)
-            {
-                loud[t] = t < s.LoudnessDb.Length ? Math.Clamp(s.LoudnessDb[t], -70f, 0f) : -70f;
-            }
-
-            parts.Add((Ranks(Smooth(loud, 2)), 0.40f));
-        }
-        else
-        {
-            notes?.Add("No audio loudness data.");
-        }
+        var parts = new List<ScoreComponent>();
 
         if (s.Keyframes.Length > 10)
         {
@@ -155,7 +150,7 @@ public static partial class SegmentPlanner
             var dens = Smooth(density, 5);
             if (Variance(dens) > 1e-4)
             {
-                parts.Add((Ranks(dens), 0.25f));
+                parts.Add(new("cuts", Ranks(dens), 0.30f));
             }
             else
             {
@@ -175,14 +170,38 @@ public static partial class SegmentPlanner
                 sat[t] = s.ThumbLuma[i] < DarkLuma ? 0 : s.ThumbSaturation[i];
             }
 
-            parts.Add((Ranks(change), 0.20f));
-            parts.Add((Ranks(sat), 0.15f));
+            parts.Add(new("motion", Ranks(change), 0.25f));
+            parts.Add(new("colour", Ranks(sat), 0.15f));
         }
         else
         {
             notes?.Add("No trickplay data; visual signals skipped.");
         }
 
+        if (s.LoudnessDb.Length > 0)
+        {
+            var loud = new float[seconds];
+            for (int t = 0; t < seconds; t++)
+            {
+                loud[t] = t < s.LoudnessDb.Length ? Math.Clamp(s.LoudnessDb[t], -70f, 0f) : -70f;
+            }
+
+            parts.Add(new("sound", Ranks(Smooth(loud, 2)), 0.30f));
+        }
+        else
+        {
+            notes?.Add("No audio loudness data (quick analysis).");
+        }
+
+        return parts;
+    }
+
+    /// <summary>Combined 0..1 liveliness per second (the curve shown above the timeline).</summary>
+    public static float[] ScorePerSecond(MovieSignals s, int seconds, List<string>? notes = null)
+        => Combine(ScoreComponents(s, seconds, notes), Math.Max(1, seconds));
+
+    public static float[] Combine(IReadOnlyList<ScoreComponent> parts, int seconds)
+    {
         var score = new float[seconds];
         float total = parts.Sum(p => p.Weight);
         if (total <= 0)
@@ -191,11 +210,11 @@ public static partial class SegmentPlanner
             return score;
         }
 
-        foreach (var (values, weight) in parts)
+        foreach (var p in parts)
         {
             for (int t = 0; t < seconds; t++)
             {
-                score[t] += values[t] * weight / total;
+                score[t] += p.Values[t] * p.Weight / total;
             }
         }
 

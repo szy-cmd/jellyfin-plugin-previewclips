@@ -22,7 +22,7 @@ public sealed record ClipSettings
 {
     public double ClipLengthSeconds { get; init; } = 30;
 
-    public int SegmentCount { get; init; } = 4;
+    public int SegmentCount { get; init; } = 3;
 
     public double SkipStartSeconds { get; init; } = 180;
 

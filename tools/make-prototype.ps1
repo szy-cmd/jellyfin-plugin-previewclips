@@ -39,11 +39,12 @@ $data = [ordered]@{
     source       = "$($codec.ToUpper()) ${sw}$([char]0xD7)${sh}" + $(if ($trc -match '2084|b67') { ' HDR' } else { '' })
     status       = 'ready'
     thumb        = [ordered]@{ interval = $signals.ThumbIntervalSeconds; tilesX = [int]$tx; tilesY = [int]$ty; w = [int]$w; count = $signals.ThumbLuma.Count; tileUrl = $tileUrl }
-    settings     = [ordered]@{ clipLength = 30; segments = 4; skipStart = 180; spoilerPct = 45; minGap = 60; height = 720 }
+    settings     = [ordered]@{ clipLength = 30; segments = 3; maxSegments = 8; skipStart = 180; spoilerPct = 45; minGap = 60; height = 720 }
     creditsStart = $plan.exclusions.CreditsStart
     introEnd     = $plan.exclusions.IntroEnd
     scoreStep    = $plan.ScoreStep
     score        = $plan.Score
+    components   = $plan.Components
     autoSegments = @($plan.Segments | ForEach-Object { [ordered]@{ start = $_.Start; length = $_.Length; score = $_.Score } })
     clipUrl      = 'media/clip.mp4'
     clipInfo     = ('{0:0.0} MB ' + [char]0xB7 + ' 720p H.264') -f ($clipFile.Length / 1MB)
