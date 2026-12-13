@@ -1,0 +1,10 @@
+bin/
+obj/
+artifacts/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+# local test output (clips rendered by the CLI tool)
+test-output/
