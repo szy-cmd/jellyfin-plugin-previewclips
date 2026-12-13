@@ -43,7 +43,7 @@ const totalLen = () => state.segments.reduce((a, s) => a + s.length, 0);
 
 /** Pace curve = cut density and visual motion, weighted as in SegmentPlanner.cs. */
 const C = D.components ?? {};
-const pace = (C.cuts && C.motion) ? C.cuts.map((v, i) => (v * 0.30 + C.motion[i] * 0.25) / 0.55) : (C.motion ?? C.cuts ?? null);
+const pace = (C.cuts && C.motion) ? C.cuts.map((v, i) => (v * 0.35 + C.motion[i] * 0.30) / 0.65) : (C.motion ?? C.cuts ?? null);
 const curveAt = (arr, t) => arr ? arr[clamp(Math.floor(t / D.scoreStep), 0, arr.length - 1)] : null;
 
 /** CSS background for the trickplay thumbnail at time t (seconds). */
