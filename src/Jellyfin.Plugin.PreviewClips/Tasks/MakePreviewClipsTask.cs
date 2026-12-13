@@ -72,17 +72,21 @@ public sealed class MakePreviewClipsTask : IScheduledTask
         // 2. Render: everything queued, and after the first Start also anything planned but without a current clip.
         bool auto = config.FirstBatchStarted && config.AutoRenderNew;
         var byId = movies.ToDictionary(m => m.Id);
-        var work = movies
-            .Select(m => _store.Get(m.Id))
-            .Where(r => r is not null && (r.Status == ClipStatus.Queued || (auto && r.Status is ClipStatus.Planned or ClipStatus.Failed)))
-            .Select(r => r!)
-            .ToList();
+        bool Wanted(MovieRecord? r) => r is not null && (r.Status == ClipStatus.Queued || (auto && r.Status is ClipStatus.Planned or ClipStatus.Failed));
+        var work = movies.Select(m => _store.Get(m.Id)).Where(Wanted).Select(r => r!.Id).ToList();
+        var seen = new HashSet<Guid>(work);
 
         for (int i = 0; i < work.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var rec = work[i];
-            var movie = byId[rec.Id];
+
+            // Read it fresh: it may have been skipped or edited since the batch started.
+            var rec = _store.Get(work[i]);
+            if (rec is null || !Wanted(rec) || !byId.TryGetValue(work[i], out var movie))
+            {
+                continue;
+            }
+
             rec.Status = ClipStatus.Rendering;
             _store.Save(rec);
             int index = i;
@@ -116,6 +120,19 @@ public sealed class MakePreviewClipsTask : IScheduledTask
             }
 
             progress.Report(25 + (75.0 * (i + 1) / work.Count));
+
+            // Movies queued while this batch ran (Save & render, Start) are done in the same run.
+            if (i == work.Count - 1)
+            {
+                foreach (var m in movies)
+                {
+                    if (!seen.Contains(m.Id) && _store.Get(m.Id)?.Status == ClipStatus.Queued)
+                    {
+                        seen.Add(m.Id);
+                        work.Add(m.Id);
+                    }
+                }
+            }
         }
 
         progress.Report(100);
