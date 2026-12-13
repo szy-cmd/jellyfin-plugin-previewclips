@@ -48,6 +48,9 @@ foreach ($a in $assemblies) {
     Copy-Item (Join-Path $out ([IO.Path]::ChangeExtension($a, '.pdb'))) $pkg -ErrorAction SilentlyContinue
 }
 
+# Catalog image, shown on the Plugins page for manual installs.
+Copy-Item (Join-Path $PSScriptRoot 'assets\logo.png') $pkg
+
 # meta.json lets a manual (unzip-into-plugins-folder) install work too.
 $meta = [ordered]@{
     category    = 'Metadata'
