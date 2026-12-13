@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Preview Clips: edit moments</title></head>
+<body>
+<div id="previewClipsEditorPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button" data-controller="__plugin/PreviewClipsEditorJs">
+<div data-role="content">
+<div class="content-primary pcx">
+<div class="pc-empty" id="pcEmpty" hidden></div>
+<div class="pc-page">
+
+  <header class="pc-header">
+    <button class="pc-icon-btn" id="pcBack" title="Back to Movies" aria-label="Back">&#8592;</button>
+    <div class="pc-title-block">
+      <h1 id="pcTitle">Movie</h1>
+      <div class="pc-chips" id="pcChips"></div>
+    </div>
+    <span class="pc-status" id="pcStatus"></span>
+  </header>
+
+  <section class="pc-guide" aria-label="How this works">
+    <div class="pc-step"><span class="n">1</span><div><b>We pick the moments</b><br>Segments are chosen from the liveliest spoiler-safe parts of the film: fast cuts, motion and sound.</div></div>
+    <div class="pc-step"><span class="n">2</span><div><b>Adjust if you like</b><br>Drag a numbered marker, or select one and click anywhere on the filmstrip to move it there.</div></div>
+    <div class="pc-step"><span class="n">3</span><div><b>Render once</b><br>Nothing is encoded while you edit. Choose <b>Save &amp; render</b> when it looks right.</div></div>
+  </section>
+
+  <section class="pc-top">
+    <div class="pc-stage-card">
+      <div class="pc-stage-tabs" role="tablist">
+        <button role="tab" id="pcTabSeg" aria-selected="true">Selected segment</button>
+        <button role="tab" id="pcTabClip" aria-selected="false">Finished clip</button>
+        <span class="pc-stage-title" id="pcStageTitle"></span>
+      </div>
+
+      <div class="pc-stage" id="pcStage">
+        <div class="pc-stage-frame" id="pcStageFrame"><img id="pcStageSharp" alt=""></div>
+        <video id="pcStageVideo" playsinline hidden></video>
+        <button class="pc-stage-nav prev" id="pcPrevSeg" aria-label="Previous segment" title="Previous segment">&#8249;</button>
+        <button class="pc-stage-nav next" id="pcNextSeg" aria-label="Next segment" title="Next segment">&#8250;</button>
+        <button class="pc-stage-play" id="pcPlayMoment" aria-label="Play this moment"><span>&#9654;</span><em>Play this moment</em></button>
+        <div class="pc-stage-busy" id="pcStageBusy" hidden><i></i>Preparing a preview of this moment…</div>
+        <div class="pc-stage-time" id="pcStageTime"></div>
+      </div>
+
+      <div class="pc-context" id="pcContext" aria-label="Frames around the selected segment"></div>
+      <div class="pc-stage-meta" id="pcStageMeta"></div>
+
+      <div class="pc-clip-pane" id="pcClipPane" hidden>
+        <video id="pcPlayer" controls preload="metadata"></video>
+        <div class="pc-player-caption" id="pcPlayerCaption">Current clip</div>
+      </div>
+    </div>
+
+    <div class="pc-controls-card">
+      <h2>This movie's preview clip</h2>
+
+      <label class="pc-switch">
+        <input type="checkbox" id="pcEnabled" checked>
+        <span class="track"><span class="knob"></span></span>
+        <span class="txt">Make a preview clip for this movie</span>
+      </label>
+
+      <div class="pc-source" id="pcSource"></div>
+
+      <div class="pc-shape" id="pcShapeRow">
+        <div class="pc-shape-row">
+          <div><b>Clip length</b><small>Total length of the preview</small></div>
+          <span class="pc-stepper-box">
+            <button data-step="len" data-d="-5" aria-label="Shorter">&minus;</button>
+            <output id="pcLen">30 s</output>
+            <button data-step="len" data-d="5" aria-label="Longer">+</button>
+          </span>
+        </div>
+        <div class="pc-shape-row">
+          <div><b>Segments</b><small id="pcSegHint">The short pieces the clip is cut from</small></div>
+          <span class="pc-stepper-box">
+            <button data-step="seg" data-d="-1" aria-label="Fewer">&minus;</button>
+            <output id="pcSeg">3</output>
+            <button data-step="seg" data-d="1" aria-label="More">+</button>
+          </span>
+        </div>
+      </div>
+
+      <button class="pc-btn pc-btn-block" id="pcRepick">&#8635; Pick new moments<small>Chooses the liveliest spoiler-safe moments again</small></button>
+
+      <p class="pc-help pc-foot-note">Changes here only affect this movie. Defaults for all movies are in <a is="emby-linkbutton" class="pc-link" href="#/configurationpage?name=PreviewClips">Settings</a>.</p>
+    </div>
+  </section>
+
+  <section class="pc-timeline-card" id="pcTimelineCard">
+    <div class="pc-timeline-head">
+      <h2>Timeline</h2>
+      <div class="pc-curve-legend" id="pcCurveLegend" title="How lively each moment is, compared with the rest of this film">
+        <span class="lg lg-live">Liveliness</span>
+        <button class="lg lg-pace" data-curve="pace" aria-pressed="false">Pace</button>
+        <button class="lg lg-sound" data-curve="sound" aria-pressed="false">Sound</button>
+        <span class="pc-help">Higher = busier. Pace = scene cuts + motion. Tap Pace or Sound to see them separately.</span>
+      </div>
+      <div class="pc-zoom">
+        <button class="pc-icon-btn" id="pcZoomOut" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <span id="pcZoomLabel">Whole film</span>
+        <button class="pc-icon-btn" id="pcZoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
+    </div>
+
+    <div class="pc-timeline-scroll" id="pcScroll">
+      <div class="pc-timeline" id="pcTimeline">
+        <svg class="pc-score" id="pcScore" preserveAspectRatio="none"></svg>
+        <div class="pc-strip" id="pcStrip"></div>
+        <div class="pc-zones" id="pcZones"></div>
+        <div class="pc-segments" id="pcSegLayer"></div>
+        <div class="pc-spoiler-handle" id="pcSpoiler" role="slider" tabindex="0" aria-label="Spoiler limit" title="Drag to change how far into the film segments may come from"><span></span></div>
+        <div class="pc-ruler" id="pcRuler"></div>
+        <div class="pc-hover" id="pcHover" hidden><div class="pc-hover-img"></div><div class="pc-hover-time"></div><div class="pc-hover-score"></div></div>
+      </div>
+    </div>
+    <p class="pc-hint" id="pcHint"></p>
+  </section>
+
+  <section class="pc-seglist" id="pcSegList"></section>
+
+  <footer class="pc-footer">
+    <span class="pc-dirty" id="pcDirty"></span>
+    <span class="pc-estimate" id="pcEstimate"></span>
+    <button class="pc-btn" id="pcSave">Save</button>
+    <button class="pc-btn pc-btn-primary" id="pcRender">Save &amp; render</button>
+  </footer>
+</div>
+
+<div class="pc-toast" id="pcToast" hidden></div>
+
+</div>
+</div>
+<style>
+.pcx [hidden] { display: none !important; }
+.pcx /* Jellyfin dark-dashboard look: near-black surfaces, .pcx #00a4dc accent, .pcx Noto Sans, .pcx rounded cards. */
+.pcx {
+  --bg: #101010;
+  --card: #1c1c1c;
+  --card-2: #242424;
+  --line: #2f2f2f;
+  --text: #e6e6e6;
+  --muted: #9a9a9a;
+  --accent: #00a4dc;
+  --accent-soft: rgba(0, 164, 220, .18);
+  --ok: #52b54b;
+  --warn: #ffb02e;
+  --danger: #cc3333;
+  --radius: 8px;
+  --seg-h: 100%;
+}
+.pcx, .pcx * { box-sizing: border-box; }
+.pcx { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Noto Sans", "Segoe UI", system-ui, sans-serif; }
+.pcx button { font: inherit; color: inherit; }
+.pcx h1, .pcx h2 { margin: 0; font-weight: 500; }
+.pcx h1 { font-size: 1.5rem; }
+.pcx h2 { font-size: 1.05rem; }
+.pcx .pc-page { max-width: 1400px; margin: 0 auto; padding: 20px 24px 96px; display: grid; gap: 16px; }
+.pcx /* header */
+.pc-header { display: flex; align-items: center; gap: 14px; }
+.pcx .pc-title-block { flex: 1; min-width: 0; }
+.pcx .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pcx .pc-chip { background: var(--card-2); color: var(--muted); border-radius: 999px; padding: 2px 10px; font-size: .8rem; }
+.pcx .pc-chip b { color: var(--text); font-weight: 500; }
+.pcx .pc-status { padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 500; }
+.pcx .pc-status.ready { background: rgba(82,181,75,.15); color: var(--ok); }
+.pcx .pc-status.outdated { background: rgba(255,176,46,.15); color: var(--warn); }
+.pcx .pc-status.excluded { background: var(--card-2); color: var(--muted); }
+.pcx .pc-icon-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; }
+.pcx .pc-icon-btn:hover { background: var(--card-2); }
+.pcx /* top row */
+.pc-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 900px) {
+.pcx .pc-top { grid-template-columns: 1fr; }
+}
+.pcx .pc-player-card, .pcx .pc-controls-card, .pcx .pc-timeline-card, .pcx .pc-seg-card { background: var(--card); border-radius: var(--radius); }
+.pcx .pc-player-card { overflow: hidden; }
+.pcx .pc-player-card video { width: 100%; aspect-ratio: 16/9; display: block; background: #000; }
+.pcx .pc-player-caption { padding: 8px 12px; color: var(--muted); font-size: .85rem; }
+.pcx .pc-controls-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.pcx .pc-field-label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
+.pcx .pc-help { color: var(--muted); font-size: .85rem; margin: 0; }
+.pcx .pc-segmented { display: inline-flex; background: var(--card-2); border-radius: 999px; padding: 3px; align-self: flex-start; }
+.pcx .pc-segmented button { border: 0; background: transparent; padding: 6px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.pcx .pc-segmented button[aria-checked="true"] { background: var(--accent); color: #fff; }
+.pcx .pc-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+.pcx .pc-stepper { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: .85rem; }
+.pcx .pc-stepper-box { display: inline-flex; align-items: center; background: var(--card-2); border-radius: 6px; }
+.pcx .pc-stepper-box button { border: 0; background: transparent; width: 32px; height: 32px; cursor: pointer; font-size: 1rem; }
+.pcx .pc-stepper-box button:hover { color: var(--accent); }
+.pcx .pc-stepper-box output { min-width: 52px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+.pcx .pc-btn { border: 0; background: var(--card-2); padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+.pcx .pc-btn:hover { background: #303030; }
+.pcx .pc-btn-primary { background: var(--accent); color: #fff; }
+.pcx .pc-btn-primary:hover { background: #0bb5ef; }
+.pcx .pc-btn:disabled { opacity: .45; cursor: default; }
+.pcx .pc-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: .8rem; margin-top: auto; }
+.pcx .pc-legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pcx .sw-skip { background: repeating-linear-gradient(45deg, #444 0 3px, #222 3px 6px); }
+.pcx .sw-allowed { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.pcx .sw-spoiler { background: rgba(0,0,0,.65); outline: 1px solid #555; }
+.pcx .sw-credits { background: #000; outline: 1px solid #555; }
+.pcx /* timeline */
+.pc-timeline-card { padding: 14px 18px 18px; }
+.pcx .pc-timeline-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.pcx .pc-timeline-head .pc-help { flex: 1; }
+.pcx .pc-zoom { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .85rem; }
+.pcx .pc-timeline-scroll { overflow-x: auto; overflow-y: hidden; border-radius: 6px; scrollbar-color: #444 transparent; }
+.pcx .pc-timeline { position: relative; height: 196px; min-width: 100%; user-select: none; }
+.pcx .pc-score { position: absolute; left: 0; right: 0; top: 0; height: 56px; width: 100%; }
+.pcx .pc-score path.area { fill: rgba(0,164,220,.22); }
+.pcx .pc-score path.line { fill: none; stroke: var(--accent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pcx .pc-strip { position: absolute; left: 0; right: 0; top: 60px; height: 104px; display: flex; overflow: hidden; background: #000; border-radius: 4px; }
+.pcx .pc-strip .th { flex: 0 0 auto; height: 100%; background-repeat: no-repeat; border-right: 1px solid rgba(0,0,0,.6); }
+.pcx .pc-zones { position: absolute; inset: 0 0 32px 0; pointer-events: none; }
+.pcx .pc-zone { position: absolute; top: 0; bottom: 0; }
+.pcx .pc-zone.skip { background: repeating-linear-gradient(45deg, rgba(60,60,60,.75) 0 4px, rgba(20,20,20,.75) 4px 8px); }
+.pcx .pc-zone.spoiler { background: rgba(0,0,0,.62); }
+.pcx .pc-zone.credits { background: rgba(0,0,0,.85); }
+.pcx .pc-zone label { position: absolute; top: 64px; left: 6px; font-size: .72rem; color: #bbb; white-space: nowrap; background: rgba(0,0,0,.55); padding: 1px 6px; border-radius: 3px; }
+.pcx .pc-segments { position: absolute; left: 0; right: 0; top: 56px; height: 112px; }
+.pcx .pc-seg { position: absolute; top: 0; bottom: 0; min-width: 26px; transform: translateX(var(--shift, 0)); border: 2px solid var(--accent); background: rgba(0,164,220,.15); border-radius: 4px; cursor: grab; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+.pcx .pc-seg:hover, .pcx .pc-seg.active { background: rgba(0,164,220,.28); }
+.pcx .pc-seg.active { border-color: #fff; }
+.pcx .pc-seg.dragging { cursor: grabbing; }
+.pcx .pc-seg .num { position: absolute; top: -1px; left: -1px; background: var(--accent); color: #fff; font-size: .72rem; font-weight: 600; padding: 0 5px; border-radius: 3px 0 3px 0; }
+.pcx .pc-seg.active .num { background: #fff; color: #000; }
+.pcx .pc-seg .grip { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.pcx .pc-seg .grip.l { left: -5px; }
+.pcx .pc-seg .grip.r { right: -5px; }
+.pcx .pc-seg.warn { border-color: var(--warn); }
+.pcx .pc-seg.warn .num { background: var(--warn); color: #000; }
+.pcx .pc-spoiler-handle { position: absolute; top: 0; bottom: 32px; width: 14px; margin-left: -7px; cursor: ew-resize; z-index: 3; }
+.pcx .pc-spoiler-handle::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--warn); }
+.pcx .pc-spoiler-handle span { position: absolute; top: 0; left: 10px; white-space: nowrap; background: var(--warn); color: #000; font-size: .72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; }
+.pcx .pc-spoiler-handle:focus-visible { outline: 2px solid var(--warn); }
+.pcx .pc-ruler { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; border-top: 1px solid var(--line); }
+.pcx .pc-ruler .tick { position: absolute; top: 0; height: 6px; border-left: 1px solid #555; }
+.pcx .pc-ruler .tick span { position: absolute; top: 8px; left: -18px; width: 36px; text-align: center; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pcx .pc-hover { position: absolute; top: -8px; transform: translate(-50%, -100%); background: #000; border: 1px solid #444; border-radius: 6px; padding: 4px; pointer-events: none; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+.pcx .pc-hover-img { width: 240px; height: 135px; background-repeat: no-repeat; border-radius: 3px; }
+.pcx .pc-hover-time { text-align: center; font-size: .8rem; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.pcx /* segment list */
+.pc-seglist { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pcx .pc-seg-card { padding: 12px; display: grid; gap: 8px; border: 2px solid transparent; cursor: pointer; }
+.pcx .pc-seg-card.active { border-color: var(--accent); }
+.pcx .pc-seg-card header { display: flex; align-items: center; gap: 10px; }
+.pcx .pc-seg-card .badge { background: var(--accent); color: #fff; font-weight: 600; font-size: .8rem; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; }
+.pcx .pc-seg-card .time { font-variant-numeric: tabular-nums; flex: 1; }
+.pcx .pc-seg-card .time input { background: var(--card-2); border: 1px solid transparent; color: var(--text); border-radius: 4px; width: 92px; padding: 3px 6px; font: inherit; font-variant-numeric: tabular-nums; }
+.pcx .pc-seg-card .time input:focus { outline: none; border-color: var(--accent); }
+.pcx .pc-seg-card .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pcx .pc-seg-card .frames div { aspect-ratio: 16/9; background-repeat: no-repeat; border-radius: 3px; background-color: #000; }
+.pcx .pc-seg-card .meter { height: 4px; background: var(--card-2); border-radius: 2px; overflow: hidden; }
+.pcx .pc-seg-card .meter i { display: block; height: 100%; background: var(--accent); }
+.pcx .pc-seg-card .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
+.pcx .pc-seg-card .warn { color: var(--warn); }
+.pcx .pc-add-card { border: 2px dashed var(--line); border-radius: var(--radius); display: grid; place-items: center; color: var(--muted); min-height: 120px; cursor: pointer; background: transparent; }
+.pcx .pc-add-card:hover { border-color: var(--accent); color: var(--accent); }
+.pcx /* footer */
+.pc-footer { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(16,16,16,.96); border-top: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; backdrop-filter: blur(6px); }
+.pcx .pc-dirty { color: var(--warn); font-size: .85rem; margin-right: auto; }
+.pcx .pc-estimate { color: var(--muted); font-size: .85rem; }
+.pcx .pc-excluded .pc-timeline-card, .pcx .pc-excluded .pc-seglist, .pcx .pc-excluded #pcShapeRow, .pcx .pc-excluded #pcRepick { opacity: .35; pointer-events: none; }
+.pcx .pc-toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); background: #333; padding: 10px 18px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.pcx /* guide */
+.pc-guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 900px) {
+.pcx .pc-guide { grid-template-columns: 1fr; }
+}
+.pcx .pc-step { background: var(--card); border-radius: var(--radius); padding: 12px 14px; display: flex; gap: 12px; color: var(--muted); font-size: .85rem; }
+.pcx .pc-step b { color: var(--text); font-weight: 500; }
+.pcx .pc-step .n { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 600; }
+.pcx /* curve legend */
+.pc-curve-legend { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
+.pcx .pc-curve-legend .lg { font-size: .8rem; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); background: transparent; }
+.pcx .lg-live { color: var(--accent); border-color: var(--accent) !important; }
+.pcx button.lg { cursor: pointer; color: var(--muted); }
+.pcx button.lg[aria-pressed="true"].lg-pace { color: #000; background: #f5c542; border-color: #f5c542; }
+.pcx button.lg[aria-pressed="true"].lg-sound { color: #000; background: #c58af9; border-color: #c58af9; }
+.pcx .pc-score path.pace { fill: none; stroke: #f5c542; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pcx .pc-score path.sound { fill: none; stroke: #c58af9; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pcx .pc-hover-score { text-align: center; font-size: .75rem; color: var(--muted); }
+.pcx .pc-hint { margin: 8px 0 0; color: var(--muted); font-size: .85rem; min-height: 1.2em; }
+.pcx .pc-hint b { color: var(--text); font-weight: 500; }
+.pcx .pc-timeline.placing { cursor: crosshair; }
+.pcx /* advanced length */
+.pc-seg-card details { color: var(--muted); font-size: .8rem; }
+.pcx .pc-seg-card summary { cursor: pointer; }
+.pcx .pc-seg-card details .pc-stepper-box { margin-top: 6px; }
+.pcx .pc-add-card:disabled { opacity: .45; cursor: default; border-color: var(--line); color: var(--muted); }
+.pcx /* stage: big preview of the selected segment */
+.pc-stage-card { background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.pcx .pc-stage-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
+.pcx .pc-stage-tabs button { border: 0; background: transparent; color: var(--muted); padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+.pcx .pc-stage-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.pcx .pc-stage-title { margin-left: auto; color: var(--muted); font-size: .85rem; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.pcx .pc-stage { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.pcx .pc-stage-frame { position: absolute; inset: 0; background-repeat: no-repeat; }
+.pcx .pc-stage-frame img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .25s; display: block; }
+.pcx .pc-stage-frame img.loaded { opacity: 1; }
+.pcx .pc-stage video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+.pcx .pc-stage-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font-size: 2rem; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.pcx .pc-stage:hover .pc-stage-nav { opacity: 1; }
+.pcx .pc-stage-nav:disabled { display: none; }
+.pcx .pc-stage-nav.prev { left: 10px; }
+.pcx .pc-stage-nav.next { right: 10px; }
+.pcx .pc-stage-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0; background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; padding: 10px 20px 10px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.pcx .pc-stage:hover .pc-stage-play, .pcx .pc-stage-play:focus-visible { opacity: 1; }
+.pcx .pc-stage-play span { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-size: .9rem; }
+.pcx .pc-stage-play em { font-style: normal; }
+.pcx .pc-stage-busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); padding: 10px 16px; border-radius: 6px; display: flex; gap: 10px; align-items: center; }
+.pcx .pc-stage-busy i { width: 16px; height: 16px; border: 2px solid #555; border-top-color: var(--accent); border-radius: 50%; animation: pcspin .8s linear infinite; }
+to { transform: rotate(360deg); }
+}
+.pcx .pc-stage-time { position: absolute; left: 12px; bottom: 10px; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 4px; font-size: .85rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+.pcx .pc-stage.playing .pc-stage-play, .pcx .pc-stage.playing .pc-stage-time { display: none; }
+.pcx .pc-context { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 8px 10px 0; }
+.pcx .pc-context .cf { position: relative; aspect-ratio: 16 / 9; background-repeat: no-repeat; background-color: #000; border-radius: 3px; cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; }
+.pcx .pc-context .cf.out { opacity: .4; }
+.pcx .pc-context .cf.in { outline-color: rgba(0,164,220,.5); }
+.pcx .pc-context .cf.shown { outline-color: #fff; }
+.pcx .pc-context .cf span { position: absolute; left: 4px; bottom: 3px; font-size: .7rem; background: rgba(0,0,0,.6); padding: 0 4px; border-radius: 2px; font-variant-numeric: tabular-nums; }
+.pcx .pc-context .cf.in::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 3px; background: var(--accent); border-radius: 2px; }
+.pcx .pc-stage-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px 12px; color: var(--muted); font-size: .85rem; }
+.pcx .pc-stage-meta b { color: var(--text); font-weight: 500; }
+.pcx .pc-clip-pane video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; }
+.pcx /* simplified movie panel */
+.pc-controls-card h2 { font-size: 1rem; }
+.pcx .pc-switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.pcx .pc-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.pcx .pc-switch .track { width: 40px; height: 22px; border-radius: 999px; background: #444; position: relative; transition: background .15s; flex: none; }
+.pcx .pc-switch .knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.pcx .pc-switch input:checked + .track { background: var(--accent); }
+.pcx .pc-switch input:checked + .track .knob { left: 21px; }
+.pcx .pc-switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pcx .pc-source { background: var(--card-2); border-radius: 6px; padding: 10px 12px; font-size: .85rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pcx .pc-source .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.pcx .pc-source.custom .dot { background: var(--warn); }
+.pcx .pc-source.off .dot { background: #666; }
+.pcx .pc-source button { margin-left: auto; border: 0; background: transparent; color: var(--accent); cursor: pointer; padding: 0; font-size: .85rem; }
+.pcx .pc-shape { display: grid; gap: 10px; }
+.pcx .pc-shape-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pcx .pc-shape-row b { font-weight: 500; display: block; }
+.pcx .pc-shape-row small { color: var(--muted); font-size: .78rem; }
+.pcx .pc-btn-block { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 14px; }
+.pcx .pc-btn-block small { color: var(--muted); font-size: .78rem; }
+.pcx .pc-foot-note { font-size: .78rem; }
+.pcx .pc-off .pc-timeline-card, .pcx .pc-off .pc-seglist, .pcx .pc-off .pc-shape, .pcx .pc-off #pcRepick, .pcx .pc-off .pc-stage-card { opacity: .35; pointer-events: none; }
+.pcx .pc-page { padding-top: 8px; }
+.pcx .pc-empty { padding: 40px; text-align: center; color: var(--muted); }
+.pcx .pc-link { color: var(--accent); padding: 0; }
+</style>
+</div>
+</body>
+</html>

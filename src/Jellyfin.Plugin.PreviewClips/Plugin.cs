@@ -33,19 +33,22 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public IEnumerable<PluginPageInfo> GetPages()
     {
         var ns = GetType().Namespace;
+        PluginPageInfo Page(string name, string file, string? title = null) => new()
+        {
+            Name = name,
+            DisplayName = title,
+            EnableInMainMenu = false,
+            EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Web.{1}", ns, file),
+        };
+
         return
         [
-            new PluginPageInfo
-            {
-                Name = "PreviewClips",
-                DisplayName = "Preview Clips",
-                EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Web.configPage.html", ns),
-            },
-            new PluginPageInfo
-            {
-                Name = "PreviewClipsJs",
-                EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Web.configPage.js", ns),
-            },
+            Page("PreviewClips", "configPage.html", "Preview Clips"),
+            Page("PreviewClipsJs", "configPage.js"),
+            Page("PreviewClipsMovies", "movies.html"),
+            Page("PreviewClipsMoviesJs", "movies.js"),
+            Page("PreviewClipsEditor", "editor.html"),
+            Page("PreviewClipsEditorJs", "editor.js"),
         ];
     }
 }

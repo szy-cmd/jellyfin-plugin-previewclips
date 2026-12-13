@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Preview Clips: movies</title></head>
+<body>
+<div id="previewClipsMoviesPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button" data-controller="__plugin/PreviewClipsMoviesJs">
+<div data-role="content">
+<div class="content-primary pcm">
+<div class="ml-page">
+
+  <header class="ml-header">
+    <div class="ml-brand">
+      <h1>Preview Clips</h1>
+      <nav class="ml-tabs" aria-label="Plugin sections">
+        <a is="emby-linkbutton" href="#/configurationpage?name=PreviewClips" class="ml-tab">Settings</a>
+        <span class="ml-tab" aria-current="page">Movies</span>
+      </nav>
+    </div>
+    <div class="ml-actions">
+      <input id="mlSearch" class="ml-search" type="search" placeholder="Find a movie" aria-label="Find a movie">
+      <button id="mlStart" class="ml-btn ml-btn-primary">Start</button>
+    </div>
+  </header>
+
+  <section class="ml-summary" aria-live="polite">
+    <p id="mlSummaryText" class="ml-summary-text"></p>
+    <div id="mlOverall" class="ml-overall" hidden>
+      <div class="ml-overall-bar"><span id="mlOverallFill"></span></div>
+      <div class="ml-overall-row">
+        <span id="mlOverallText"></span>
+        <span class="ml-overall-actions">
+          <button id="mlPause" class="ml-btn ml-btn-quiet">Stop</button>
+        </span>
+      </div>
+      <p class="ml-hint">You can leave this page. Rendering keeps going in the background (Dashboard → Scheduled Tasks → Make preview clips), and this list catches up when you come back.</p>
+    </div>
+    <p id="mlIntro" class="ml-hint">Each movie below already has its liveliest moments picked. Hover a title (or tap it) to see them. Skip any you don't want, then press <b>Start</b>. Movies you add later get clips automatically.</p>
+  </section>
+
+  <div id="mlGroups" class="ml-groups"></div>
+</div>
+
+<!-- Hover / tap card -->
+<div id="mlCard" class="ml-card" role="dialog" aria-modal="false" hidden>
+  <div class="ml-card-head">
+    <div>
+      <div id="mlCardTitle" class="ml-card-title"></div>
+      <div id="mlCardMeta" class="ml-card-meta"></div>
+    </div>
+    <button id="mlCardClose" class="ml-icon-btn" aria-label="Close">&#10005;</button>
+  </div>
+  <div id="mlCardSegs" class="ml-card-segs"></div>
+  <p id="mlCardReason" class="ml-card-reason" hidden></p>
+  <div class="ml-card-actions">
+    <button id="mlCardSkip" class="ml-btn ml-btn-quiet">Skip this movie</button>
+    <a id="mlCardEdit" is="emby-linkbutton" class="ml-btn ml-btn-quiet" href="#">Edit moments&hellip;</a>
+  </div>
+</div>
+
+</div>
+</div>
+<style>
+.pcm [hidden] { display: none !important; }
+.pcm /* Same look as the editor prototype: Jellyfin's dark dashboard. */
+.pcm {
+  --bg: #101010;
+  --card: #1c1c1c;
+  --card-2: #242424;
+  --line: #2f2f2f;
+  --text: #e6e6e6;
+  --muted: #9a9a9a;
+  --accent: #00a4dc;
+  --accent-soft: rgba(0, 164, 220, .18);
+  --ok: #52b54b;
+  --warn: #ffb02e;
+  --radius: 8px;
+}
+.pcm, .pcm * { box-sizing: border-box; }
+.pcm { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Noto Sans", "Segoe UI", system-ui, sans-serif; }
+.pcm button { font: inherit; color: inherit; }
+.pcm h1 { margin: 0; font-size: 1.5rem; font-weight: 500; }
+.pcm .ml-page { max-width: 1100px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px; }
+.pcm /* header */
+.ml-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pcm .ml-brand { display: flex; align-items: center; gap: 24px; }
+.pcm .ml-tabs { display: flex; gap: 4px; }
+.pcm .ml-tab { color: var(--muted); text-decoration: none; padding: 6px 14px; border-radius: 999px; }
+.pcm .ml-tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.pcm .ml-actions { display: flex; gap: 10px; align-items: center; }
+.pcm .ml-search { background: var(--card-2); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 8px 12px; width: 220px; font: inherit; }
+.pcm .ml-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pcm .ml-btn { border: 0; border-radius: 6px; padding: 8px 18px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.pcm .ml-btn-primary { background: var(--accent); color: #fff; font-weight: 500; padding: 9px 26px; }
+.pcm .ml-btn-primary:hover { filter: brightness(1.1); }
+.pcm .ml-btn-primary:disabled { background: var(--card-2); color: var(--muted); cursor: default; filter: none; }
+.pcm .ml-btn-quiet { background: var(--card-2); color: var(--text); }
+.pcm .ml-btn-quiet:hover { background: #2e2e2e; }
+.pcm .ml-icon-btn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; color: var(--muted); }
+.pcm .ml-icon-btn:hover { background: var(--card-2); color: var(--text); }
+.pcm /* summary */
+.ml-summary { background: var(--card); border-radius: var(--radius); padding: 14px 18px; display: grid; gap: 8px; }
+.pcm .ml-summary-text { margin: 0; font-size: 1.05rem; }
+.pcm .ml-hint { margin: 0; color: var(--muted); font-size: .88rem; }
+.pcm .ml-overall { display: grid; gap: 6px; }
+.pcm .ml-overall-bar { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.pcm .ml-overall-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #aa5cc3, var(--accent)); transition: width .4s ease; }
+.pcm .ml-overall-row { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .88rem; }
+.pcm /* groups (accordion) */
+.ml-groups { display: grid; gap: 12px; }
+.pcm .ml-group { background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.pcm .ml-group-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: transparent; border: 0; cursor: pointer; text-align: left; }
+.pcm .ml-group-head:hover { background: #202020; }
+.pcm .ml-caret { color: var(--muted); transition: transform .2s ease; width: 14px; display: inline-block; }
+.pcm .ml-group[data-open="true"] .ml-caret { transform: rotate(90deg); }
+.pcm .ml-group-title { font-weight: 500; }
+.pcm .ml-group-count { color: var(--muted); background: var(--card-2); border-radius: 999px; padding: 0 9px; font-size: .8rem; }
+.pcm .ml-group-note { color: var(--muted); font-size: .85rem; margin-left: auto; }
+.pcm .ml-group-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+.pcm .ml-group[data-open="true"] .ml-group-body { grid-template-rows: 1fr; }
+.pcm .ml-group-inner { overflow: hidden; }
+.pcm .ml-group.working { box-shadow: inset 3px 0 0 var(--accent); }
+.pcm .ml-group.attention .ml-group-title { color: var(--warn); }
+.pcm /* rows */
+.ml-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); cursor: default; position: relative; background: var(--card); }
+.pcm .ml-row:hover, .pcm .ml-row.is-active { background: #222; }
+.pcm .ml-poster { width: 36px; height: 54px; border-radius: 4px; object-fit: cover; background: var(--card-2); display: block; }
+.pcm .ml-name { min-width: 0; }
+.pcm .ml-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcm .ml-year { color: var(--muted); margin-left: 6px; }
+.pcm .ml-sub { color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcm .ml-thumbs { display: flex; gap: 4px; }
+.pcm .ml-thumbs img { width: 64px; height: 36px; border-radius: 3px; object-fit: cover; display: block; background: var(--card-2); }
+.pcm .ml-row-actions { display: flex; gap: 4px; align-items: center; min-width: 90px; justify-content: flex-end; }
+.pcm .ml-link { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 4px 8px; border-radius: 4px; font-size: .85rem; text-decoration: none; }
+.pcm .ml-link:hover { color: var(--text); background: var(--card-2); }
+.pcm .ml-badge { font-size: .8rem; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.pcm .ml-badge.done { background: rgba(82,181,75,.15); color: var(--ok); }
+.pcm .ml-badge.queued { background: var(--card-2); color: var(--muted); }
+.pcm .ml-badge.skip { background: var(--card-2); color: var(--muted); }
+.pcm /* per-row progress (Working on now) */
+.ml-progress { grid-column: 2 / -1; height: 4px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-top: -2px; }
+.pcm .ml-progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+.pcm .ml-row.working { grid-template-rows: auto auto; }
+.pcm /* hover card */
+.ml-card { position: fixed; z-index: 10; width: 520px; max-width: calc(100vw - 24px); background: #1f1f1f; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.6); padding: 14px; display: grid; gap: 12px; animation: ml-pop .12s ease-out; }
+from { opacity: 0; transform: translateY(4px); }
+to { opacity: 1; transform: none; }
+}
+.pcm .ml-card-head { display: flex; justify-content: space-between; gap: 10px; }
+.pcm .ml-card-title { font-weight: 500; font-size: 1.05rem; }
+.pcm .ml-card-meta { color: var(--muted); font-size: .85rem; }
+.pcm .ml-card-segs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pcm .ml-seg { display: grid; gap: 4px; }
+.pcm .ml-seg-img { width: 100%; aspect-ratio: 16/9; border-radius: 5px; object-fit: cover; display: block; background: #000; }
+.pcm .ml-seg-label { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
+.pcm .ml-meter { height: 4px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.pcm .ml-meter span { display: block; height: 100%; background: linear-gradient(90deg, #aa5cc3, var(--accent)); }
+.pcm .ml-card-reason { margin: 0; color: var(--warn); font-size: .9rem; }
+.pcm .ml-card-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pcm .ml-empty { padding: 14px 16px; color: var(--muted); border-top: 1px solid var(--line); }
+.pcm .ml-proto-note { color: #666; font-size: .8rem; text-align: center; margin: 0; }
+@media (max-width: 720px) {
+.pcm .ml-thumbs { display: none; }
+.pcm .ml-search { width: 140px; }
+.pcm .ml-card { left: 12px !important; right: 12px; width: auto; bottom: 12px; top: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+.pcm * { transition: none !important; animation: none !important; }
+}
+.pcm .ml-page { padding-top: 8px; }
+.pcm .ml-thumbs .th { width: 64px; height: 36px; border-radius: 3px; background-color: var(--card-2); background-repeat: no-repeat; }
+.pcm .ml-seg-img { background-color: #000; background-repeat: no-repeat; }
+.pcm .ml-progress.indeterminate span { width: 30% !important; animation: pcm-slide 1.2s ease-in-out infinite; }
+@keyframes pcm-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.pcm .ml-empty-state { background: var(--card); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); }
+.pcm .ml-empty-state a { color: var(--accent); }
+.pcm .ml-badge.fail { background: rgba(204,51,51,.18); color: #ff6b6b; }
+</style>
+</div>
+</body>
+</html>

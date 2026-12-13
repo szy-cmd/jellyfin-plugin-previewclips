@@ -37,18 +37,19 @@ public sealed class PreviewClipsController : ControllerBase
 
     /// <summary>Every covered movie with its status and picked moments, plus the task's progress.</summary>
     [HttpGet("Movies")]
-    public ActionResult<object> Movies()
+    public async Task<ActionResult<object>> Movies()
     {
-        var list = _library.CoveredMovies().Select(m =>
+        var list = new List<object>();
+        foreach (var m in _library.CoveredMovies().OrderBy(x => x.SortName, StringComparer.CurrentCultureIgnoreCase))
         {
             var r = _store.Get(m.Id);
-            return new
+            var t = r is { Status: not ClipStatus.Attention } ? await _clips.TileDirectoryAsync(m).ConfigureAwait(false) : null;
+            list.Add(new
             {
                 Id = m.Id.ToString("N"),
                 Title = m.Name,
                 Year = m.ProductionYear,
                 Runtime = (m.RunTimeTicks ?? 0) / 10_000_000,
-                HasPoster = m.HasImage(MediaBrowser.Model.Entities.ImageType.Primary, 0),
                 Status = r?.Status.ToString() ?? "New",
                 r?.Reason,
                 r?.Error,
@@ -56,11 +57,11 @@ public sealed class PreviewClipsController : ControllerBase
                 Custom = r?.CustomSegments is not null,
                 NeedsCheck = r?.NeedsCheck ?? false,
                 ClipSizeMb = r?.ClipSizeMb,
-            };
-        })
-        .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase)
-        .ToList();
-        return Ok(new { Movies = list, Task = TaskState(), Plugin.Instance!.Configuration.FirstBatchStarted });
+                Thumb = t is { } x ? new { x.Interval, x.TilesX, x.TilesY } : null,
+            });
+        }
+
+        return Ok(new { Movies = list, Task = TaskState(), Plugin.Instance!.Configuration.FirstBatchStarted, LibrariesChosen = Plugin.Instance.Configuration.LibraryIds.Length > 0 });
     }
 
     /// <summary>Just the task's state, for polling while it runs.</summary>
