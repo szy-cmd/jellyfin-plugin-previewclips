@@ -2,8 +2,10 @@
 
 Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.w` section becomes the release notes and the manifest changelog.
 
-## 0.1.0.0 (unreleased)
-- Project scaffold: plugin loads in Jellyfin 12.2, global settings page, build script, CI and release workflow.
-- Clip engine (Core library): trickplay visual analysis, keyframe cut density, audio loudness, spoiler-safe zone planner, H.264/AAC renderer with HDR tone-mapping, fades and loudness normalisation.
-- `previewclips` CLI test tool and planner unit tests.
-- Per-movie editor prototype (`docs/prototype`) using real trickplay tiles.
+## 0.1.0.0 (2026-12-13)
+First beta.
+- Scheduled task "Make preview clips": picks spoiler-safe moments from trickplay images, keyframes and sound, then renders a small H.264/AAC `-trailer.mp4` next to each movie. Runs nightly; new movies get clips automatically after the first Start.
+- Settings page: libraries, clip length and moments, spoiler limit, intros/credits, resolution and quality, with a size estimate.
+- Movies page: what is ready, rendering, done, skipped or needs attention, with live progress, Skip and Stop.
+- Per-movie editor: move segments on a trickplay timeline, play moments with sound, change length, switch a movie off, Save & render.
+- Safe file handling: renders to a hidden temp file and moves it into place; only ever deletes clips it made itself.

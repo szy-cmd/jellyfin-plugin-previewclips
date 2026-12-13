@@ -183,7 +183,7 @@ Built from the dashboard's own components (`emby-input`, `emby-checkbox`, `emby-
  Filter: [All ▾]  [Search…]                         40 ready · 2 outdated · 21 unsupported
  ┌──────────────────────────────────────────────────────────────────────┐
  │ ▣ Example Film (2025)       ● Ready     30 s · 4.3 MB     [Edit] [▶]   │
- │ ▣ Akira (1988)            ● Outdated  source replaced   [Edit] [⟳]   │
+ │ ▣ Old Film (1988)         ● Outdated  source replaced   [Edit] [⟳]   │
  │ ▣ Another Film (2024)   ○ Missing                     [Edit] [⟳]   │
  │ ▣ Some Film (2019)        ⊘ Excluded                    [Edit]       │
  │ ▣ Shared Folder Film (2001)    ⚠ Shared folder – see help    [Edit]       │

@@ -248,8 +248,19 @@ public sealed class PreviewClipsController : ControllerBase
 
     /// <summary>Skip (or un-skip) a movie from the Movies list.</summary>
     [HttpPost("Movies/{id}/Skip")]
-    public ActionResult Skip([FromRoute] Guid id, [FromQuery] bool skip = true)
-        => Override(id, new OverrideRequest { Mode = skip ? "excluded" : (_store.Get(id)?.CustomSegments is null ? "auto" : "custom"), Segments = _store.Get(id)?.CustomSegments });
+    public async Task<ActionResult> Skip([FromRoute] Guid id, [FromQuery] bool skip = true, CancellationToken ct = default)
+    {
+        var result = Override(id, new OverrideRequest { Mode = skip ? "excluded" : (_store.Get(id)?.CustomSegments is null ? "auto" : "custom"), Segments = _store.Get(id)?.CustomSegments });
+
+        // Skipped means no clip: also remove one this plugin made earlier (e.g. an out-of-date one).
+        if (skip && result is NoContentResult && _library.GetMovie(id) is { } movie && _store.Get(id) is { } rec && rec.ClipPath is not null)
+        {
+            await _clips.RemoveClipAsync(movie, rec, ct).ConfigureAwait(false);
+            _store.Save(rec);
+        }
+
+        return result;
+    }
 
     /// <summary>Picks the moments again from scratch.</summary>
     [HttpPost("Movies/{id}/Repick")]

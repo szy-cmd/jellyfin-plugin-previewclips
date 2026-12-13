@@ -10,14 +10,14 @@
 
 <p align="center">
   <img alt="Jellyfin 12.2+" src="https://img.shields.io/badge/Jellyfin-12.2%2B-AA5CC3">
-  <img alt="Status" src="https://img.shields.io/badge/status-early%20development-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-beta-yellow">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-blue">
 </p>
 
 ---
 
 ## How it works
-> **Status:** early development. The analysis and rendering engine works and is tested on real films; the plugin's scheduled task and pages are being built. Everything below describes 1.0.
+> **Status:** beta (0.1). Tested on a real library of about 60 films; expect rough edges.
 
 1. **Pick your libraries** in the plugin settings.
 2. **Run the scheduled task** (or just wait for the nightly run). For every movie it:
@@ -29,8 +29,21 @@
 
 Want control? The **Movies** page shows every movie's picked moments on hover, and an **editor** lets you move segments on a trickplay timeline, change the length or switch a movie off. Both are optional.
 
-## Features (1.0)
-- Pace-first moment picking (scene cuts, motion, sound, colour), with Lively / Balanced / Calm styles
+## Screenshots
+<sub>Titles and artwork are hidden in these pictures.</sub>
+
+| Movies | Rendering |
+|---|---|
+| <img src="docs/screenshots/movies.png" alt="Movies page"> | <img src="docs/screenshots/rendering.png" alt="Rendering progress"> |
+
+| Editor | Timeline |
+|---|---|
+| <img src="docs/screenshots/editor.png" alt="Per-movie editor"> | <img src="docs/screenshots/timeline.png" alt="Trickplay timeline with segments"> |
+
+<img src="docs/screenshots/settings.png" alt="Settings" width="49%">
+
+## Features
+- Pace-first moment picking (scene cuts, motion, sound, colour)
 - Respects Jellyfin's intro and outro media segments and chapter names
 - HDR/Dolby Vision sources tone-mapped to SDR; never upscales
 - H.264/AAC with fast start, so every browser and TV client direct-plays it
