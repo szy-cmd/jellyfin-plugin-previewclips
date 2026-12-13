@@ -87,6 +87,9 @@ public static class ProcessRunner
             try
             {
                 p.Kill(entireProcessTree: true);
+
+                // Wait until it has really exited, so the files it was writing are closed before callers clean up.
+                p.WaitForExit(10_000);
             }
             catch (Exception)
             {

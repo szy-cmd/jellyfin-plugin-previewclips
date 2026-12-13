@@ -36,7 +36,8 @@ export default function (view) {
 
   // Rendering = something is queued or being rendered. The task running with nothing queued is only analysing.
   const running = () => movies.some((m) => m.status === 'queued' || m.status === 'working');
-  const analysing = () => task.state === 'Running' && !running();
+  // The task analyses during its first quarter; after that it is rendering or finishing up.
+  const analysing = () => task.state === 'Running' && !running() && (task.progress ?? 0) < 25;
 
   async function load() {
     try {
@@ -203,7 +204,7 @@ export default function (view) {
       return;
     }
     if (!busy) {
-      const prog = task.progress != null ? ` (${Math.round(task.progress * 4)} %)` : '';
+      const prog = task.progress != null ? ` (${Math.min(100, Math.round(task.progress * 4))} %)` : '';
       $('mlSummaryText').innerHTML = !librariesChosen ? 'Preview Clips isn’t covering any library yet.'
         : analysing() ? `Picking moments…${prog} &middot; <b>${planned}</b> ready so far` + (fresh ? ` &middot; ${fresh} to go` : '')
         : `<b>${planned}</b> ready for a preview clip` + (done ? ` &middot; ${done} done` : '') + (skipped ? ` &middot; ${skipped} skipped` : '')

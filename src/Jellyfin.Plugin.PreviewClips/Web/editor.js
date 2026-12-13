@@ -616,14 +616,15 @@ function mount(root, D, id) {
   async function save() {
     const body = { Mode: state.mode, Segments: state.mode === 'custom' ? state.segments.map((s) => ({ Start: s.start, Length: s.length })) : null };
     await ApiClient.ajax({ type: 'PUT', url: ApiClient.getUrl(`PreviewClips/Movies/${id}/Override`), data: JSON.stringify(body), contentType: 'application/json' });
+    // Off means no clip: remove the one this plugin made (only ever a file it made itself).
+    if (state.mode === 'excluded' && D.hasClip) { await ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl(`PreviewClips/Movies/${id}/Clip`) }); D.hasClip = false; }
     state.dirty = false; renderFooter();
   }
-  $('pcSave').addEventListener('click', () => save().then(() => toast(state.mode === 'excluded' ? 'Saved. This movie will not get a clip.' : 'Saved. The clip is made on the next run, or choose Save & render.'), () => toast('Saving failed.')));
+  $('pcSave').addEventListener('click', () => save().then(() => toast(state.mode === 'excluded' ? 'Saved. This movie won’t have a clip; any clip this plugin made was removed.' : 'Saved. The clip is made on the next run, or choose Save & render.'), () => toast('Saving failed.')));
   $('pcRender').addEventListener('click', async () => {
     try {
       await save();
       if (state.mode === 'excluded') {
-        await ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl(`PreviewClips/Movies/${id}/Clip`) });
         toast('Saved. Any clip this plugin made for this movie was removed.');
       } else {
         await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`PreviewClips/Movies/${id}/Render`) });

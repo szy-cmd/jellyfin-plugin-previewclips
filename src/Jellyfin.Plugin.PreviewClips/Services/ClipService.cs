@@ -280,11 +280,7 @@ public sealed class ClipService
         }
         finally
         {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-
+            DeleteQuietly(temp);
             _monitor.ReportFileSystemChangeComplete(final, false);
         }
 
@@ -392,4 +388,27 @@ public sealed class ClipService
 
     private static string Hash(string text)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
+
+    /// <summary>Deletes a temp file, retrying briefly; never throws, so it can't hide the real error (or a Stop).</summary>
+    private void DeleteQuietly(string path)
+    {
+        for (int attempt = 0; attempt < 10 && File.Exists(path); attempt++)
+        {
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 9)
+                {
+                    _log.LogWarning(ex, "Could not delete the temporary file {Path}", path);
+                    return;
+                }
+
+                Thread.Sleep(300);
+            }
+        }
+    }
 }
