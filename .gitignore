@@ -10,3 +10,6 @@ TestResults/
 test-output/
 docs/prototype/data.js
 docs/prototype/media/
+
+# Personal test film lists (library paths stay private)
+*.local.json
