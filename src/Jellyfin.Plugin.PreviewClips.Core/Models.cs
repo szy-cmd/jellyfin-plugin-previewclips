@@ -48,6 +48,9 @@ public sealed record ClipSettings
     /// <summary>ISO 639-2 audio language to prefer (e.g. "eng", "jpn"); empty = default track.</summary>
     public string PreferredAudioLanguage { get; init; } = string.Empty;
 
+    /// <summary>How much sound counts when choosing between candidate moments (0 = pace only).</summary>
+    public double SoundWeight { get; init; } = 0.35;
+
     public double SegmentLength => ClipLengthSeconds / Math.Max(1, SegmentCount);
 }
 

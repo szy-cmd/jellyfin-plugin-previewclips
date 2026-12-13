@@ -111,4 +111,35 @@ public class SegmentPlannerTests
         Assert.Equal(0.25f, r[1], 3);
         Assert.Equal(1f, r[2], 3);
     }
+
+    [Fact]
+    public void Finalists_are_spread_per_zone_and_do_not_overlap()
+    {
+        var s = Synthetic(7200);
+        var settings = new ClipSettings();
+        var windows = SegmentPlanner.CandidateWindows(s, settings, new Exclusions { CreditsStart = 7000 }, perZone: 6);
+
+        Assert.Equal(18, windows.Count);
+        var sorted = windows.OrderBy(w => w.Start).ToList();
+        for (int i = 1; i < sorted.Count; i++)
+        {
+            Assert.True(sorted[i].Start >= sorted[i - 1].End - 0.001);
+        }
+    }
+
+    [Fact]
+    public void Sound_of_finalists_can_change_the_pick()
+    {
+        // Flat pace everywhere: without sound the first candidate wins; with sound the loud one must win.
+        var s = Synthetic(7200);
+        var settings = new ClipSettings { SegmentCount = 1, SoundWeight = 0.5 };
+        var ex = new Exclusions { CreditsStart = 7000 };
+        var windows = SegmentPlanner.CandidateWindows(s, settings, ex);
+        var loud = windows[^1];
+        var sound = windows.ToDictionary(w => w.Start, w => w.Start == loud.Start ? -6f : -30f);
+
+        var plan = SegmentPlanner.Plan(s, settings, ex, sound);
+
+        Assert.Equal(loud.Start, plan.Segments[0].Start, 3);
+    }
 }

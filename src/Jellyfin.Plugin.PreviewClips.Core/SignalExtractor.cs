@@ -246,6 +246,44 @@ public sealed class SignalExtractor
         signals.LoudnessDb = levels.ToArray();
     }
 
+    /// <summary>
+    /// Mean audio RMS level (dBFS) of each window, seeking straight to it, so only the windows are read
+    /// from disk. ~18 ten-second windows of a 4K remux take a few seconds instead of minutes.
+    /// </summary>
+    public async Task<float[]> MeasureWindowLoudnessAsync(SourceInfo source, IReadOnlyList<TimeRange> windows, CancellationToken ct, int parallel = 3)
+    {
+        var result = new float[windows.Count];
+        if (source.AudioStreamIndex < 0)
+        {
+            return result;
+        }
+
+        var inv = CultureInfo.InvariantCulture;
+        await Parallel.ForAsync(0, windows.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = ct }, async (i, token) =>
+        {
+            var w = windows[i];
+            var r = await ProcessRunner.RunAsync(
+                _ffmpeg,
+                [
+                    "-hide_banner", "-nostats", "-loglevel", "info",
+                    "-ss", w.Start.ToString("0.###", inv), "-t", w.Length.ToString("0.###", inv),
+                    "-i", source.Path,
+                    "-map", $"0:{source.AudioStreamIndex.ToString(inv)}", "-vn", "-sn", "-dn",
+                    "-af", "aformat=channel_layouts=mono,aresample=8000,astats=measure_perchannel=none:measure_overall=RMS_level",
+                    "-f", "null", "-",
+                ],
+                token).ConfigureAwait(false);
+            const string key = "RMS level dB:";
+            int at = r.StdErr.LastIndexOf(key, StringComparison.Ordinal);
+            result[i] = at >= 0
+                && float.TryParse(r.StdErr.AsSpan(at + key.Length).Trim().ToString().Split('\n', '\r')[0], NumberStyles.Float, inv, out var db)
+                && float.IsFinite(db)
+                    ? db
+                    : -120f;
+        }).ConfigureAwait(false);
+        return result;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /// <summary>Finds "<width> - <tx>x<ty>" folders inside a "*.trickplay" directory.</summary>

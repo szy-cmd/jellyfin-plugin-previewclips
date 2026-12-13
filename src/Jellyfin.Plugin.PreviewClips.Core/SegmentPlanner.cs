@@ -17,7 +17,84 @@ public static partial class SegmentPlanner
     private const float DarkLuma = 28f;       // mean luma below this ≈ black / very dark frame
     private const float SilentDb = -50f;      // RMS below this ≈ silence
 
+    /// <summary>Plans with quick signals only (trickplay + keyframes, plus full-film sound if cached).</summary>
     public static ClipPlan Plan(MovieSignals signals, ClipSettings settings, Exclusions exclusions)
+        => Plan(signals, settings, exclusions, null);
+
+    /// <summary>
+    /// Plans segments. When <paramref name="candidateSoundDb"/> holds the measured loudness of the
+    /// candidate windows (see <see cref="CandidateWindows"/>), each zone picks the candidate with the
+    /// best combined pace + sound rank instead of the best pace alone ("refine the finalists").
+    /// </summary>
+    public static ClipPlan Plan(MovieSignals signals, ClipSettings settings, Exclusions exclusions, IReadOnlyDictionary<double, float>? candidateSoundDb)
+    {
+        var z = BuildZones(signals, settings, exclusions);
+        if (z.Fallback is { } fb)
+        {
+            return fb;
+        }
+
+        // Which candidate per zone?
+        var all = z.Zones.SelectMany((c, k) => c.Select(x => (Zone: k, x.Start, x.Score))).ToList();
+        var chosen = new (double Start, double Score)[z.Zones.Count];
+        bool useSound = candidateSoundDb is not null && all.All(c => candidateSoundDb.ContainsKey(c.Start)) && all.Count > 1;
+        if (useSound)
+        {
+            var quickRank = Ranks(all.Select(c => (float)c.Score).ToArray());
+            var soundRank = Ranks(all.Select(c => candidateSoundDb![c.Start]).ToArray());
+            double w = Math.Clamp(settings.SoundWeight, 0, 1);
+            var best = new double[z.Zones.Count];
+            Array.Fill(best, double.MinValue);
+            for (int i = 0; i < all.Count; i++)
+            {
+                double v = ((1 - w) * quickRank[i]) + (w * soundRank[i]);
+                if (v > best[all[i].Zone])
+                {
+                    best[all[i].Zone] = v;
+                    chosen[all[i].Zone] = (all[i].Start, all[i].Score);
+                }
+            }
+
+            z.Notes.Add($"Refined with sound from {all.Count} candidate moments.");
+        }
+        else
+        {
+            for (int k = 0; k < z.Zones.Count; k++)
+            {
+                chosen[k] = z.Zones[k].Count > 0 ? (z.Zones[k][0].Start, z.Zones[k][0].Score) : (z.ZoneBounds[k].Start, 0);
+            }
+        }
+
+        var segments = new List<ClipSegment>(chosen.Length);
+        for (int k = 0; k < chosen.Length; k++)
+        {
+            double snapped = SnapToCut(signals.Keyframes, chosen[k].Start, z.ZoneBounds[k].Start, z.ZoneBounds[k].End);
+            segments.Add(new ClipSegment(Math.Round(snapped, 3), z.SegLen) { Score = Math.Round(Math.Max(0, chosen[k].Score), 3) });
+        }
+
+        return new ClipPlan(segments, z.Allowed, z.Score, z.Notes);
+    }
+
+    /// <summary>
+    /// The finalists worth measuring sound for: up to <paramref name="perZone"/> non-overlapping windows
+    /// per zone, best pace first. Measuring only these reads ~3 minutes of a film instead of all of it.
+    /// </summary>
+    public static IReadOnlyList<TimeRange> CandidateWindows(MovieSignals signals, ClipSettings settings, Exclusions exclusions, int perZone = 6)
+    {
+        var z = BuildZones(signals, settings, exclusions, perZone);
+        return z.Fallback is not null ? [] : z.Zones.SelectMany(c => c.Select(x => new TimeRange(x.Start, x.Start + z.SegLen))).ToList();
+    }
+
+    private sealed record ZonePlan(
+        List<List<(double Start, double Score)>> Zones,
+        List<TimeRange> ZoneBounds,
+        TimeRange Allowed,
+        float[] Score,
+        double SegLen,
+        List<string> Notes,
+        ClipPlan? Fallback);
+
+    private static ZonePlan BuildZones(MovieSignals signals, ClipSettings settings, Exclusions exclusions, int perZone = 6)
     {
         var notes = new List<string>();
         double duration = signals.DurationSeconds;
@@ -45,42 +122,50 @@ public static partial class SegmentPlanner
         if (allowed.Length < segLen)
         {
             notes.Add("Allowed range is shorter than one segment; using the start of the range.");
-            return new ClipPlan([new ClipSegment(allowed.Start, Math.Min(segLen, Math.Max(1, duration - allowed.Start)))], allowed, score, notes);
+            var fb = new ClipPlan([new ClipSegment(allowed.Start, Math.Min(segLen, Math.Max(1, duration - allowed.Start)))], allowed, score, notes);
+            return new ZonePlan([], [], allowed, score, segLen, notes, fb);
         }
 
         var prefix = Prefix(score);
-        var segments = new List<ClipSegment>(count);
         double zoneLen = allowed.Length / count;
 
         // Spread the clip out: neighbours are at least a quarter-zone apart (or the configured gap),
         // as long as each zone still has room for a segment.
         gap = Math.Max(gap, Math.Min(zoneLen * 0.25, zoneLen - segLen));
+        var zones = new List<List<(double, double)>>(count);
+        var bounds = new List<TimeRange>(count);
         for (int k = 0; k < count; k++)
         {
             double zs = allowed.Start + (k * zoneLen) + (k > 0 ? gap / 2 : 0);
             double ze = allowed.Start + ((k + 1) * zoneLen) - (k < count - 1 ? gap / 2 : 0);
-            double lastStart = ze - segLen;
-            if (lastStart < zs)
-            {
-                lastStart = zs;
-            }
+            double lastStart = Math.Max(zs, ze - segLen);
+            bounds.Add(new TimeRange(zs, lastStart));
 
-            double bestStart = zs, best = double.MinValue;
+            var windows = new List<(double Start, double Score)>();
             for (double s = zs; s <= lastStart + 1e-6; s += 1)
             {
-                double v = WindowScore(signals, prefix, s, segLen, exclusions);
-                if (v > best)
+                windows.Add((s, WindowScore(signals, prefix, s, segLen, exclusions)));
+            }
+
+            // Greedy: best windows first, skipping ones that overlap an already chosen candidate.
+            var picked = new List<(double, double)>();
+            foreach (var w in windows.OrderByDescending(w => w.Score))
+            {
+                if (picked.Count >= perZone)
                 {
-                    best = v;
-                    bestStart = s;
+                    break;
+                }
+
+                if (picked.All(p => Math.Abs(p.Item1 - w.Start) >= segLen))
+                {
+                    picked.Add(w);
                 }
             }
 
-            double snapped = SnapToCut(signals.Keyframes, bestStart, zs, lastStart);
-            segments.Add(new ClipSegment(Math.Round(snapped, 3), segLen) { Score = Math.Round(Math.Max(0, best), 3) });
+            zones.Add(picked);
         }
 
-        return new ClipPlan(segments, allowed, score, notes);
+        return new ZonePlan(zones, bounds, allowed, score, segLen, notes, null);
     }
 
     /// <summary>Spoiler-safe range: after the opening/intro, before the spoiler limit and credits.</summary>
@@ -171,7 +256,14 @@ public static partial class SegmentPlanner
             }
 
             parts.Add(new("motion", Ranks(change), 0.25f));
-            parts.Add(new("colour", Ranks(sat), 0.15f));
+            if (Math.Sqrt(Variance(s.ThumbSaturation)) >= 2.0)
+            {
+                parts.Add(new("colour", Ranks(sat), 0.15f));
+            }
+            else
+            {
+                notes?.Add("Colour barely varies (black-and-white film?); colour ignored.");
+            }
         }
         else
         {
