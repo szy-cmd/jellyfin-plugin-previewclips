@@ -5,7 +5,9 @@ using System.Text;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.PreviewClips.Configuration;
 using Jellyfin.Plugin.PreviewClips.Core;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Chapters;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.Library;
@@ -34,6 +36,8 @@ public sealed class ClipService
     private readonly IFileSystem _fileSystem;
     private readonly IMediaEncoder _encoder;
     private readonly ILogger<ClipService> _log;
+    private readonly IServerConfigurationManager _serverConfig;
+    private volatile bool _gpuFailed;
     private readonly ConcurrentDictionary<Guid, (string Dir, int TilesX, int TilesY, int Width, double Interval)> _tileDirs = new();
     private readonly ConcurrentDictionary<Guid, SourceInfo> _sources = new();
 
@@ -47,8 +51,10 @@ public sealed class ClipService
         ILibraryMonitor monitor,
         IFileSystem fileSystem,
         IMediaEncoder encoder,
+        IServerConfigurationManager serverConfig,
         ILogger<ClipService> log)
     {
+        _serverConfig = serverConfig;
         _store = store;
         _trickplay = trickplay;
         _keyframes = keyframes;
@@ -105,6 +111,17 @@ public sealed class ClipService
         bool upToDate = !force && !sourceChanged && rec.PlanKey == planKey && rec.AutoSegments.Count > 0 && rec.Status != ClipStatus.Attention;
         if (upToDate)
         {
+            // Output settings (resolution, quality, ...) may have changed: a clip made with the old ones is out of date.
+            if (rec.Status is ClipStatus.Done or ClipStatus.Planned)
+            {
+                var now = ClipIsCurrent(movie, rec) ? ClipStatus.Done : ClipStatus.Planned;
+                if (now != rec.Status)
+                {
+                    rec.Status = now;
+                    _store.Save(rec);
+                }
+            }
+
             return rec;
         }
 
@@ -260,7 +277,7 @@ public sealed class ClipService
             throw new InvalidOperationException("No moments picked yet.");
         }
 
-        var settings = Config.ToClipSettings();
+        var settings = Config.ToClipSettings() with { VideoEncoder = UseGpu ? "h264_nvenc" : "libx264" };
         var source = await SourceAsync(movie, ct).ConfigureAwait(false);
         string final = TrailerPath(movie);
         string temp = Path.Combine(Path.GetDirectoryName(final)!, "." + Path.GetFileNameWithoutExtension(final) + ".partial.mp4");
@@ -275,7 +292,25 @@ public sealed class ClipService
         try
         {
             var segments = rec.Segments.Select(s => new ClipSegment(s.Start, s.Length)).ToList();
-            await new ClipRenderer(_encoder.EncoderPath).RenderAsync(source, segments, settings, temp, fingerprint, ct, progress).ConfigureAwait(false);
+            var renderer = new ClipRenderer(_encoder.EncoderPath);
+            var crop = settings.CropBlackBars ? await renderer.DetectCropAsync(source, segments, ct).ConfigureAwait(false) : null;
+            if (crop is not null)
+            {
+                _log.LogInformation("Removing black bars from {Movie}: {W}x{H} of {SW}x{SH}", movie.Name, crop.Width, crop.Height, source.Width, source.Height);
+            }
+
+            try
+            {
+                await renderer.RenderAsync(source, segments, settings, temp, fingerprint, ct, progress, crop).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex) when (settings.VideoEncoder != "libx264")
+            {
+                // GPU busy, too old or missing: use the CPU from now on.
+                _log.LogWarning("GPU encoding failed, using the CPU instead: {Error}", ex.Message);
+                _gpuFailed = true;
+                DeleteQuietly(temp);
+                await renderer.RenderAsync(source, segments, settings with { VideoEncoder = "libx264" }, temp, fingerprint, ct, progress, crop).ConfigureAwait(false);
+            }
             File.Move(temp, final, true);
         }
         finally
@@ -374,6 +409,21 @@ public sealed class ClipService
         s.SoundWeight,
         SignalExtractor.SignalVersion));
 
+    /// <summary>NVENC when Jellyfin's transcoding uses it and the user allows it (and it hasn't failed this session).</summary>
+    private bool UseGpu
+    {
+        get
+        {
+            if (!Config.UseHardwareEncoding || _gpuFailed)
+            {
+                return false;
+            }
+
+            var enc = _serverConfig.GetEncodingOptions();
+            return enc.HardwareAccelerationType == MediaBrowser.Model.Entities.HardwareAccelerationType.nvenc && enc.EnableHardwareEncoding;
+        }
+    }
+
     /// <summary>Changes whenever the clip would come out different.</summary>
     public static string Fingerprint(MovieRecord rec, ClipSettings s) => Hash(string.Join(
         '|',
@@ -384,7 +434,8 @@ public sealed class ClipService
         s.Crf,
         s.AudioBitrateKbps,
         s.NormalizeLoudness,
-        s.FadeSeconds));
+        s.FadeSeconds,
+        s.CropBlackBars));
 
     private static string Hash(string text)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();

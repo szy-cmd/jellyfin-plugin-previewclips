@@ -60,6 +60,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public ExistingTrailerMode ExistingTrailers { get; set; } = ExistingTrailerMode.SkipMovie;
 
+    /// <summary>Cut away black bars baked into the picture.</summary>
+    public bool CropBlackBars { get; set; } = true;
+
+    /// <summary>Use the NVIDIA GPU when Jellyfin's own transcoding is set to NVENC.</summary>
+    public bool UseHardwareEncoding { get; set; } = true;
+
     /// <summary>Maximum renders running at once.</summary>
     public int MaxParallelRenders { get; set; } = 1;
 
@@ -73,10 +79,11 @@ public class PluginConfiguration : BasePluginConfiguration
         SkipCredits = SkipCredits,
         SkipIntroSegments = SkipIntroSegments,
         MinGapSeconds = Math.Max(0, MinGapSeconds),
-        OutputHeight = OutputHeight is 480 or 720 or 1080 ? OutputHeight : 720,
+        OutputHeight = OutputHeight is 480 or 720 or 1080 or 2160 ? OutputHeight : 720,
         Crf = Quality switch { QualityPreset.Small => 27, QualityPreset.High => 20, _ => 23 },
         AudioBitrateKbps = Math.Clamp(AudioBitrateKbps, 64, 320),
         NormalizeLoudness = NormalizeLoudness,
         FadeSeconds = Math.Clamp(FadeSeconds, 0, 2),
+        CropBlackBars = CropBlackBars,
     };
 }

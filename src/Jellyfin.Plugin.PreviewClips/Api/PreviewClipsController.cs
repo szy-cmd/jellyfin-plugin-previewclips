@@ -57,6 +57,7 @@ public sealed class PreviewClipsController : ControllerBase
                 Custom = r?.CustomSegments is not null,
                 NeedsCheck = r?.NeedsCheck ?? false,
                 ClipSizeMb = r?.ClipSizeMb,
+                HasClip = r?.ClipPath is not null,
                 Thumb = t is { } x ? new { x.Interval, x.TilesX, x.TilesY } : null,
             });
         }
@@ -260,6 +261,37 @@ public sealed class PreviewClipsController : ControllerBase
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Clips made with older output settings (resolution, quality, ...). With <paramref name="dryRun"/> only counts them;
+    /// otherwise queues them and starts rendering. The old clip keeps playing until its replacement is ready.
+    /// </summary>
+    [HttpPost("Remake")]
+    public ActionResult Remake([FromQuery] bool dryRun = false)
+    {
+        int count = 0;
+        foreach (var movie in _library.CoveredMovies())
+        {
+            if (_store.Get(movie.Id) is not { } rec || rec.ClipPath is null || rec.Status is not (ClipStatus.Done or ClipStatus.Planned) || _clips.ClipIsCurrent(movie, rec))
+            {
+                continue;
+            }
+
+            count++;
+            if (!dryRun)
+            {
+                rec.Status = ClipStatus.Queued;
+                _store.Save(rec);
+            }
+        }
+
+        if (!dryRun && count > 0)
+        {
+            _tasks.QueueScheduledTask<MakePreviewClipsTask>();
+        }
+
+        return Ok(new { Count = count });
     }
 
     /// <summary>Picks the moments again from scratch.</summary>

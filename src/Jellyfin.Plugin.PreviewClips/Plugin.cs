@@ -37,7 +37,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             Name = name,
             DisplayName = title,
-            EnableInMainMenu = false,
+
+            // The Settings page gets its own entry under Plugins in the dashboard sidebar.
+            EnableInMainMenu = title is not null,
+            MenuIcon = title is not null ? "movie_filter" : null,
             EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Web.{1}", ns, file),
         };
 

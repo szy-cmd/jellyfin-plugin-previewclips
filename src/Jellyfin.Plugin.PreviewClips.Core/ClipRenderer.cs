@@ -19,7 +19,8 @@ public sealed class ClipRenderer
         IReadOnlyList<ClipSegment> segments,
         ClipSettings settings,
         string outputPath,
-        string fingerprint)
+        string fingerprint,
+        CropBox? crop = null)
     {
         if (segments.Count == 0)
         {
@@ -36,7 +37,8 @@ public sealed class ClipRenderer
         // Fit inside a 16:9 box of the chosen height; never upscale.
         int boxH = Math.Min(settings.OutputHeight, source.Height > 0 ? source.Height : settings.OutputHeight);
         int boxW = (int)Math.Round(boxH * 16 / 9.0 / 2) * 2;
-        string scale = $"scale=w='min({boxW},iw)':h='min({boxH},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
+        string scale = (crop is null ? string.Empty : $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y},")
+            + $"scale=w='min({boxW},iw)':h='min({boxH},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
         string tonemap = source.IsHdr
             ? "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,"
               + "tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709:format=yuv420p,"
@@ -80,10 +82,20 @@ public sealed class ClipRenderer
             args.AddRange(["-map", "[a]", "-c:a", "aac", "-b:a", $"{settings.AudioBitrateKbps}k", "-ac", "2"]);
         }
 
+        if (settings.VideoEncoder == "h264_nvenc")
+        {
+            // NVENC needs a CQ about 4 above x264's CRF for the same quality (measured with SSIM) and size.
+            args.AddRange(["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", (settings.Crf + 4).ToString(inv), "-b:v", "0", "-profile:v", "high"]);
+        }
+        else
+        {
+            // Level 4.1 covers up to 1080p; 4K needs 5.1.
+            args.AddRange(["-c:v", "libx264", "-preset", "medium", "-crf", settings.Crf.ToString(inv), "-profile:v", "high", "-level:v", boxH > 1088 ? "5.1" : "4.1"]);
+        }
+
         args.AddRange(
         [
-            "-c:v", "libx264", "-preset", "medium", "-crf", settings.Crf.ToString(inv),
-            "-profile:v", "high", "-level:v", "4.1", "-pix_fmt", "yuv420p",
+            "-pix_fmt", "yuv420p",
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-map_metadata", "-1", "-map_chapters", "-1",
             "-metadata", $"comment={OwnershipTag}:{fingerprint}",
@@ -101,9 +113,10 @@ public sealed class ClipRenderer
         string outputPath,
         string fingerprint,
         CancellationToken ct,
-        IProgress<double>? progress = null)
+        IProgress<double>? progress = null,
+        CropBox? crop = null)
     {
-        var args = BuildArguments(source, segments, settings, outputPath, fingerprint);
+        var args = BuildArguments(source, segments, settings, outputPath, fingerprint, crop);
         Action<string>? onLine = null;
         if (progress is not null)
         {
@@ -126,6 +139,64 @@ public sealed class ClipRenderer
             TryDelete(outputPath);
             throw new InvalidOperationException($"ffmpeg render failed ({r.ExitCode}): {SignalExtractor.Tail(r.StdErr)}");
         }
+    }
+
+    /// <summary>
+    /// Finds letterbox bars (top and bottom) by sampling the picture at the chosen moments. Returns null when there
+    /// are none worth removing. Uses the tallest picture seen, so neither a dark scene nor a film that switches aspect
+    /// ratio (IMAX scenes) can make it cut into the image. Side bars are kept: a narrow film cropped to its own shape
+    /// would be zoomed to fill by players such as the Media Bar, cutting off the top and bottom.
+    /// </summary>
+    public async Task<CropBox?> DetectCropAsync(SourceInfo source, IReadOnlyList<ClipSegment> segments, CancellationToken ct)
+    {
+        if (source.Width <= 0 || source.Height <= 0)
+        {
+            return null;
+        }
+
+        var inv = CultureInfo.InvariantCulture;
+        int top = int.MaxValue, bottom = 0, samples = 0;
+        foreach (var seg in segments)
+        {
+            foreach (double at in new[] { seg.Start + (seg.Length * 0.1), seg.Start + (seg.Length * 0.5), seg.Start + (seg.Length * 0.85) })
+            {
+                var args = new List<string>
+                {
+                    // Keyframes only, a few of them: a fraction of a second even on 4K HEVC.
+                    "-hide_banner", "-nostdin", "-skip_frame", "nokey", "-ss", at.ToString("0.###", inv), "-i", source.Path, "-frames:v", "3",
+                    "-an", "-sn", "-dn", "-vf", "cropdetect=limit=0.1:round=2:reset=0", "-f", "null", "-",
+                };
+                var r = await ProcessRunner.RunAsync(_ffmpeg, args, ct).ConfigureAwait(false);
+                var m = System.Text.RegularExpressions.Regex.Matches(r.StdErr, @"crop=(\d+):(\d+):(\d+):(\d+)");
+                if (m.Count == 0)
+                {
+                    continue;
+                }
+
+                var g = m[^1].Groups;
+                int w = int.Parse(g[1].Value, inv), h = int.Parse(g[2].Value, inv), y = int.Parse(g[4].Value, inv);
+                if (w <= 0 || h <= 0)
+                {
+                    continue; // an all-black frame says nothing
+                }
+
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y + h);
+                samples++;
+            }
+        }
+
+        if (samples < Math.Min(3, segments.Count * 3))
+        {
+            return null;
+        }
+
+        int ch = (bottom - top) / 2 * 2;
+
+        // Only bother for real bars (>= 2 % of the height), and never keep less than 40 % of it.
+        bool bars = ch <= source.Height * 0.98;
+        bool sane = ch >= source.Height * 0.4;
+        return bars && sane ? new CropBox(source.Width / 2 * 2, ch, 0, top) : null;
     }
 
     private static void TryDelete(string path)

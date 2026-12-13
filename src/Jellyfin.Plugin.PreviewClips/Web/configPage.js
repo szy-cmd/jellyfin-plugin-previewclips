@@ -2,9 +2,9 @@
 const PLUGIN_ID = 'dbf81048-4d10-43f7-b164-f7dbd0718f30';
 
 const NUMBER_FIELDS = ['ClipLengthSeconds', 'SegmentCount', 'SpoilerLimitPercent', 'MinGapSeconds', 'AudioBitrateKbps', 'FadeSeconds'];
-const BOOL_FIELDS = ['AutoRenderNew', 'SkipCredits', 'SkipIntroSegments', 'NormalizeLoudness'];
+const BOOL_FIELDS = ['AutoRenderNew', 'SkipCredits', 'SkipIntroSegments', 'NormalizeLoudness', 'CropBlackBars', 'UseHardwareEncoding'];
 const SELECT_FIELDS = ['OutputHeight', 'Quality', 'ExistingTrailers'];
-const MB_PER_SECOND = { 480: 0.12, 720: 0.22, 1080: 0.4 };          // measured on test renders (Balanced)
+const MB_PER_SECOND = { 480: 0.12, 720: 0.22, 1080: 0.45, 2160: 1.4 };          // measured on test renders (Balanced)
 const QUALITY_FACTOR = { Small: 0.7, Balanced: 1, High: 1.5 };
 
 function hints(view) {
@@ -32,6 +32,27 @@ async function loadLibraries(view) {
     }
 }
 
+function showRemake(view, count, config) {
+    const panel = view.querySelector('#remakePanel');
+    if (!count) { panel.hidden = true; return; }
+    const what = count === 1 ? '1 clip was' : `${count} clips were`;
+    view.querySelector('#remakeText').innerHTML = `${what} made with the old settings. Re-make ${count === 1 ? 'it' : 'them'} with the new ones? `
+        + 'Each old clip keeps playing until its replacement is ready.';
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    view.querySelector('#remakeNow').onclick = async () => {
+        panel.hidden = true;
+        await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('PreviewClips/Remake') }).catch(() => {});
+        Dashboard.navigate('configurationpage?name=PreviewClipsMovies');
+    };
+    view.querySelector('#remakeLater').onclick = () => {
+        panel.hidden = true;
+        Dashboard.alert(config.AutoRenderNew
+            ? 'They will be re-made in the nightly run.'
+            : 'They are listed under "No clip yet" on the Movies page. Press Start there when you are ready.');
+    };
+}
+
 export default function (view) {
     view.addEventListener('viewshow', async () => {
         Dashboard.showLoadingMsg();
@@ -40,6 +61,7 @@ export default function (view) {
         for (const f of SELECT_FIELDS) view.querySelector('#' + f).value = String(config[f]);
         for (const f of BOOL_FIELDS) view.querySelector('#' + f).checked = !!config[f];
         view.querySelector('#SkipStartMinutes').value = (config.SkipStartSeconds ?? 180) / 60;
+        view.querySelector('#remakePanel').hidden = true;
         hints(view);
         Dashboard.hideLoadingMsg();
     });
@@ -68,6 +90,16 @@ export default function (view) {
         if (config.LibraryIds.join(',') !== before && config.LibraryIds.length) {
             await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('PreviewClips/Scan') }).catch(() => {});
             Dashboard.navigate('configurationpage?name=PreviewClipsMovies');
+            return;
+        }
+
+        // Clips made with other settings (resolution, quality, ...) than these: offer to re-make them.
+        // Checked on every save, so clips left over from an earlier change are offered too.
+        {
+            try {
+                const { Count } = await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('PreviewClips/Remake', { dryRun: true }), dataType: 'json' });
+                showRemake(view, Count, config);
+            } catch { /* nothing to offer */ }
         }
     });
 }

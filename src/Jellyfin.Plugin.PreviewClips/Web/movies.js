@@ -108,7 +108,7 @@ export default function (view) {
       rowEls.set(m.id, el);
     }
     m = byId.get(m.id);
-    const key = [m.status, m.segments.map((s) => s.start).join(','), m.clipSizeMb, m.reason, running()].join('|');
+    const key = [m.status, m.segments.map((s) => s.start).join(','), m.clipSizeMb, m.reason, m.hasClip, running()].join('|');
     if (el.dataset.key !== key) {
       el.dataset.key = key;
       el.classList.toggle('working', m.status === 'working');
@@ -117,6 +117,7 @@ export default function (view) {
         : m.status === 'new' ? 'Picking moments…'
         : m.status === 'done' ? `Clip ready &middot; ${m.segments.length} moments &middot; ${m.clipSizeMb ?? '?'} MB${m.custom ? ' &middot; picked by hand' : ''}`
         : m.status === 'working' ? 'Making the clip&hellip;'
+        : m.status === 'planned' && m.hasClip ? `Clip out of date (new settings) &middot; the old one plays until it is re-made`
         : `${runtime(m.runtime)} &middot; moments at ${m.segments.map((s) => fmt(s.start)).join(', ')}${m.custom ? ' (by hand)' : ''}`;
       const edit = `<a is="emby-linkbutton" class="ml-link" href="#/configurationpage?name=PreviewClipsEditor&id=${m.id}">Edit</a>`;
       let actions = '';

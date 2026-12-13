@@ -45,6 +45,12 @@ public sealed record ClipSettings
 
     public double FadeSeconds { get; init; } = 0.3;
 
+    /// <summary>Cut away black bars baked into the picture (letterbox/pillarbox).</summary>
+    public bool CropBlackBars { get; init; } = true;
+
+    /// <summary>Video encoder: "libx264" (CPU) or "h264_nvenc" (NVIDIA GPU).</summary>
+    public string VideoEncoder { get; init; } = "libx264";
+
     /// <summary>ISO 639-2 audio language to prefer (e.g. "eng", "jpn"); empty = default track.</summary>
     public string PreferredAudioLanguage { get; init; } = string.Empty;
 
@@ -55,6 +61,9 @@ public sealed record ClipSettings
 }
 
 /// <summary>Facts about the source file (from ffprobe and/or Jellyfin).</summary>
+/// <summary>A crop rectangle in source pixels (the picture without black bars).</summary>
+public sealed record CropBox(int Width, int Height, int X, int Y);
+
 public sealed record SourceInfo
 {
     public required string Path { get; init; }

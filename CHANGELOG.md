@@ -2,6 +2,13 @@
 
 Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.w` section becomes the release notes and the manifest changelog.
 
+## 0.2.0.0 (2026-12-13)
+- Changing resolution or quality now offers to re-make existing clips (old clips keep playing until replaced).
+- 4K (2160p) output option; never upscales.
+- Removes black bars above and below the picture; never cuts into films that change aspect ratio, side bars are kept.
+- Uses the NVIDIA GPU (NVENC) when Jellyfin's transcoding does; falls back to the CPU.
+- Own entry under Plugins in the dashboard sidebar.
+
 ## 0.1.0.0 (2026-12-13)
 First beta.
 - Scheduled task "Make preview clips": picks spoiler-safe moments from trickplay images, keyframes and sound, then renders a small H.264/AAC `-trailer.mp4` next to each movie. Runs nightly; new movies get clips automatically after the first Start.

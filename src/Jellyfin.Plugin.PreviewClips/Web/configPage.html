@@ -75,7 +75,9 @@
                                 <option value="480">480p</option>
                                 <option value="720">720p (recommended)</option>
                                 <option value="1080">1080p</option>
+                                <option value="2160">2160p (4K)</option>
                             </select>
+                            <div class="fieldDescription">Never larger than the movie itself: a 1080p film stays 1080p even at 4K.</div>
                         </div>
                         <div class="selectContainer">
                             <label class="selectLabel" for="Quality">Quality</label>
@@ -85,6 +87,14 @@
                                 <option value="High">High quality</option>
                             </select>
                             <div class="fieldDescription" id="sizeHint"></div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label><input is="emby-checkbox" type="checkbox" id="CropBlackBars"><span>Remove black bars</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Cuts away black bars above and below the picture, so wide films fill the frame. Films that change shape (IMAX scenes) are never cut into.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label><input is="emby-checkbox" type="checkbox" id="UseHardwareEncoding"><span>Use the graphics card (NVIDIA)</span></label>
+                            <div class="fieldDescription checkboxFieldDescription" id="gpuHint">Uses NVENC when Jellyfin's own transcoding is set to NVIDIA NVENC (Dashboard &rarr; Playback &rarr; Transcoding). Falls back to the CPU if it fails.</div>
                         </div>
                         <div class="selectContainer">
                             <label class="selectLabel" for="ExistingTrailers">Movies that already have a trailer file</label>
@@ -117,6 +127,13 @@
                     <div class="pcs-actions">
                         <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
                     </div>
+                    <div class="pcs-remake" id="remakePanel" hidden>
+                        <p id="remakeText"></p>
+                        <div class="pcs-remake-buttons">
+                            <button is="emby-button" type="button" class="raised button-submit" id="remakeNow"><span>Re-make them now</span></button>
+                            <button is="emby-button" type="button" class="raised" id="remakeLater"><span>Later</span></button>
+                        </div>
+                    </div>
                 </form>
             </div>
         </div>
@@ -128,7 +145,11 @@
             .pcs-libs { display: grid; gap: 2px; margin-bottom: .5em; }
             .pcs-advanced summary { cursor: pointer; }
             .pcs-actions { margin-top: 2em; }
-        </style>
+                .pcs-remake { margin-top: 1.2em; padding: 1em 1.2em; border-radius: 8px; background: rgba(0, 164, 220, .12); border: 1px solid rgba(0, 164, 220, .45); }
+        .pcs-remake p { margin: 0 0 .8em; }
+        .pcs-remake-buttons { display: flex; gap: .6em; flex-wrap: wrap; }
+        .pcs-remake-buttons .emby-button { margin: 0; }
+</style>
     </div>
 </body>
 </html>
