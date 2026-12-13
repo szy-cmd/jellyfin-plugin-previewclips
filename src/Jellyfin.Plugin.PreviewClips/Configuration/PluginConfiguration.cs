@@ -28,7 +28,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int ClipLengthSeconds { get; set; } = 30;
 
-    public int SegmentCount { get; set; } = 4;
+    public int SegmentCount { get; set; } = 3;
 
     public int SkipStartSeconds { get; set; } = 180;
 
