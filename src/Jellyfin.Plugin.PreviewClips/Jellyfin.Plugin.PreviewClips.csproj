@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Jellyfin.Plugin.PreviewClips.Core\Jellyfin.Plugin.PreviewClips.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="Web\**" />
     <EmbeddedResource Include="Web\**" />
   </ItemGroup>

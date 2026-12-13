@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview Clips: movie editor prototype</title>
+<!-- Prototype of the per-movie editor. Styled after Jellyfin's dark dashboard.
+     Data comes from data.js (generated from a real movie by tools/make-prototype.ps1). -->
+<link rel="stylesheet" href="editor.css?v=3">
+</head>
+<body>
+<div class="pc-page">
+
+  <header class="pc-header">
+    <button class="pc-icon-btn" title="Back to Movies" aria-label="Back">&#8592;</button>
+    <div class="pc-title-block">
+      <h1 id="pcTitle">Movie</h1>
+      <div class="pc-chips" id="pcChips"></div>
+    </div>
+    <span class="pc-status" id="pcStatus"></span>
+  </header>
+
+  <section class="pc-top">
+    <div class="pc-player-card">
+      <video id="pcPlayer" controls preload="metadata"></video>
+      <div class="pc-player-caption" id="pcPlayerCaption">Current clip</div>
+    </div>
+
+    <div class="pc-controls-card">
+      <div class="pc-field-label">This movie uses</div>
+      <div class="pc-segmented" role="radiogroup" id="pcMode">
+        <button role="radio" data-mode="auto" aria-checked="true">Global settings</button>
+        <button role="radio" data-mode="custom" aria-checked="false">Custom</button>
+        <button role="radio" data-mode="excluded" aria-checked="false">No clip</button>
+      </div>
+      <p class="pc-help" id="pcModeHelp"></p>
+
+      <div class="pc-row" id="pcShapeRow">
+        <label class="pc-stepper">
+          <span>Clip length</span>
+          <span class="pc-stepper-box">
+            <button data-step="len" data-d="-5" aria-label="Shorter">&minus;</button>
+            <output id="pcLen">30 s</output>
+            <button data-step="len" data-d="5" aria-label="Longer">+</button>
+          </span>
+        </label>
+        <label class="pc-stepper">
+          <span>Segments</span>
+          <span class="pc-stepper-box">
+            <button data-step="seg" data-d="-1" aria-label="Fewer">&minus;</button>
+            <output id="pcSeg">4</output>
+            <button data-step="seg" data-d="1" aria-label="More">+</button>
+          </span>
+        </label>
+      </div>
+      <div class="pc-row">
+        <button class="pc-btn" id="pcRepick" title="Let the planner choose segments again">&#8635; Re-pick automatically</button>
+      </div>
+
+      <div class="pc-legend">
+        <span><i class="sw sw-skip"></i>Opening (skipped)</span>
+        <span><i class="sw sw-allowed"></i>Spoiler-safe</span>
+        <span><i class="sw sw-spoiler"></i>After spoiler limit</span>
+        <span><i class="sw sw-credits"></i>Credits</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="pc-timeline-card" id="pcTimelineCard">
+    <div class="pc-timeline-head">
+      <h2>Timeline</h2>
+      <span class="pc-help">Drag a segment to move it, drag its edges to resize, double-click empty space to add one. Drag the <b>spoiler limit</b> line to change it for this movie.</span>
+      <div class="pc-zoom">
+        <button class="pc-icon-btn" id="pcZoomOut" aria-label="Zoom out">&minus;</button>
+        <span id="pcZoomLabel">Whole film</span>
+        <button class="pc-icon-btn" id="pcZoomIn" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+
+    <div class="pc-timeline-scroll" id="pcScroll">
+      <div class="pc-timeline" id="pcTimeline">
+        <svg class="pc-score" id="pcScore" preserveAspectRatio="none"></svg>
+        <div class="pc-strip" id="pcStrip"></div>
+        <div class="pc-zones" id="pcZones"></div>
+        <div class="pc-segments" id="pcSegLayer"></div>
+        <div class="pc-spoiler-handle" id="pcSpoiler" role="slider" tabindex="0" aria-label="Spoiler limit"><span></span></div>
+        <div class="pc-ruler" id="pcRuler"></div>
+        <div class="pc-hover" id="pcHover" hidden><div class="pc-hover-img"></div><div class="pc-hover-time"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pc-seglist" id="pcSegList"></section>
+
+  <footer class="pc-footer">
+    <span class="pc-dirty" id="pcDirty"></span>
+    <span class="pc-estimate" id="pcEstimate"></span>
+    <button class="pc-btn" id="pcSave">Save</button>
+    <button class="pc-btn pc-btn-primary" id="pcRender">Save &amp; render</button>
+  </footer>
+</div>
+
+<div class="pc-toast" id="pcToast" hidden></div>
+
+<script src="data.js?v=3"></script>
+<script type="module" src="editor.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+using System.Text.RegularExpressions;
+
+namespace Jellyfin.Plugin.PreviewClips.Core;
+
+/// <summary>
+/// Chooses spoiler-safe, lively segments from cached signals. Pure and fast (milliseconds),
+/// so the UI can re-plan instantly while the user changes settings.
+/// </summary>
+/// <remarks>
+/// Per second we compute a score from percentile ranks (so it adapts to each film's own range):
+/// audio loudness, cut density (keyframes), visual change and colourfulness (trickplay).
+/// The allowed range is split into N zones, one segment per zone, which spreads the clip across
+/// the film like a real trailer, and shrinking zone borders by half the minimum gap guarantees spacing.
+/// </remarks>
+public static partial class SegmentPlanner
+{
+    private const float DarkLuma = 28f;       // mean luma below this ≈ black / very dark frame
+    private const float SilentDb = -50f;      // RMS below this ≈ silence
+
+    public static ClipPlan Plan(MovieSignals signals, ClipSettings settings, Exclusions exclusions)
+    {
+        var notes = new List<string>();
+        double duration = signals.DurationSeconds;
+        int seconds = (int)Math.Ceiling(duration);
+        double segLen = Math.Max(1, settings.SegmentLength);
+        int count = Math.Max(1, settings.SegmentCount);
+
+        var allowed = AllowedRange(duration, settings, exclusions, notes);
+        var score = ScorePerSecond(signals, seconds, notes);
+
+        // Not enough room: shrink the gap, then the number of segments.
+        double gap = settings.MinGapSeconds;
+        while (count > 1 && allowed.Length < (count * segLen) + ((count - 1) * gap))
+        {
+            if (gap > 5)
+            {
+                gap = Math.Max(5, gap / 2);
+                continue;
+            }
+
+            count--;
+            notes.Add($"Allowed range too short; reduced to {count} segment(s).");
+        }
+
+        if (allowed.Length < segLen)
+        {
+            notes.Add("Allowed range is shorter than one segment; using the start of the range.");
+            return new ClipPlan([new ClipSegment(allowed.Start, Math.Min(segLen, Math.Max(1, duration - allowed.Start)))], allowed, score, notes);
+        }
+
+        var prefix = Prefix(score);
+        var segments = new List<ClipSegment>(count);
+        double zoneLen = allowed.Length / count;
+        for (int k = 0; k < count; k++)
+        {
+            double zs = allowed.Start + (k * zoneLen) + (k > 0 ? gap / 2 : 0);
+            double ze = allowed.Start + ((k + 1) * zoneLen) - (k < count - 1 ? gap / 2 : 0);
+            double lastStart = ze - segLen;
+            if (lastStart < zs)
+            {
+                lastStart = zs;
+            }
+
+            double bestStart = zs, best = double.MinValue;
+            for (double s = zs; s <= lastStart + 1e-6; s += 1)
+            {
+                double v = WindowScore(signals, prefix, s, segLen, exclusions);
+                if (v > best)
+                {
+                    best = v;
+                    bestStart = s;
+                }
+            }
+
+            double snapped = SnapToCut(signals.Keyframes, bestStart, zs, lastStart);
+            segments.Add(new ClipSegment(Math.Round(snapped, 3), segLen) { Score = Math.Round(Math.Max(0, best), 3) });
+        }
+
+        return new ClipPlan(segments, allowed, score, notes);
+    }
+
+    /// <summary>Spoiler-safe range: after the opening/intro, before the spoiler limit and credits.</summary>
+    public static TimeRange AllowedRange(double duration, ClipSettings settings, Exclusions exclusions, List<string>? notes = null)
+    {
+        double start = settings.SkipStartSeconds;
+        if (settings.SkipIntroSegments && exclusions.IntroEnd is { } introEnd && introEnd < duration * 0.5)
+        {
+            start = Math.Max(start, introEnd + 5);
+        }
+
+        double end = duration * Math.Clamp(settings.SpoilerLimitPercent, 1, 100) / 100.0;
+        if (settings.SkipCredits)
+        {
+            if (exclusions.CreditsStart is { } credits && credits > duration * 0.5)
+            {
+                end = Math.Min(end, credits - 10);
+            }
+            else
+            {
+                end = Math.Min(end, duration * 0.92);
+                notes?.Add("Credits start unknown; assuming the last 8 % is credits.");
+            }
+        }
+
+        // Very short videos: fall back to the middle of the film rather than nothing.
+        if (end - start < settings.SegmentLength)
+        {
+            start = Math.Min(start, duration * 0.1);
+            end = Math.Max(end, Math.Min(duration, start + settings.ClipLengthSeconds));
+        }
+
+        return new TimeRange(Math.Max(0, start), Math.Min(duration, end));
+    }
+
+    /// <summary>Credits start from chapter names ("Credits", "End Credits", "End Titles") in the last 25 %.</summary>
+    public static double? CreditsFromChapters(IEnumerable<Chapter> chapters, double duration)
+        => chapters
+            .Where(c => c.Start > duration * 0.75 && CreditsRegex().IsMatch(c.Name))
+            .Select(c => (double?)c.Start)
+            .FirstOrDefault();
+
+    /// <summary>Combined 0..1 score per second (exposed for the UI's score curve).</summary>
+    public static float[] ScorePerSecond(MovieSignals s, int seconds, List<string>? notes = null)
+    {
+        seconds = Math.Max(1, seconds);
+        var parts = new List<(float[] Values, float Weight)>();
+
+        if (s.LoudnessDb.Length > 0)
+        {
+            var loud = new float[seconds];
+            for (int t = 0; t < seconds; t++)
+            {
+                loud[t] = t < s.LoudnessDb.Length ? Math.Clamp(s.LoudnessDb[t], -70f, 0f) : -70f;
+            }
+
+            parts.Add((Ranks(Smooth(loud, 2)), 0.40f));
+        }
+        else
+        {
+            notes?.Add("No audio loudness data.");
+        }
+
+        if (s.Keyframes.Length > 10)
+        {
+            var density = new float[seconds];
+            foreach (var k in s.Keyframes)
+            {
+                int i = (int)k;
+                if (i >= 0 && i < seconds)
+                {
+                    density[i] += 1;
+                }
+            }
+
+            var dens = Smooth(density, 5);
+            if (Variance(dens) > 1e-4)
+            {
+                parts.Add((Ranks(dens), 0.25f));
+            }
+            else
+            {
+                notes?.Add("Keyframes are evenly spaced (fixed GOP); cut density ignored.");
+            }
+        }
+
+        if (s.ThumbIntervalSeconds > 0 && s.ThumbLuma.Length > 0)
+        {
+            var change = new float[seconds];
+            var sat = new float[seconds];
+            for (int t = 0; t < seconds; t++)
+            {
+                int i = Math.Min(s.ThumbLuma.Length - 1, (int)(t / s.ThumbIntervalSeconds));
+                int next = Math.Min(s.ThumbChange.Length - 1, i + 1);
+                change[t] = Math.Max(s.ThumbChange[i], s.ThumbChange[next]);
+                sat[t] = s.ThumbLuma[i] < DarkLuma ? 0 : s.ThumbSaturation[i];
+            }
+
+            parts.Add((Ranks(change), 0.20f));
+            parts.Add((Ranks(sat), 0.15f));
+        }
+        else
+        {
+            notes?.Add("No trickplay data; visual signals skipped.");
+        }
+
+        var score = new float[seconds];
+        float total = parts.Sum(p => p.Weight);
+        if (total <= 0)
+        {
+            Array.Fill(score, 0.5f);
+            return score;
+        }
+
+        foreach (var (values, weight) in parts)
+        {
+            for (int t = 0; t < seconds; t++)
+            {
+                score[t] += values[t] * weight / total;
+            }
+        }
+
+        return score;
+    }
+
+    private static double WindowScore(MovieSignals s, double[] prefix, double start, double length, Exclusions ex)
+    {
+        int a = (int)Math.Floor(start), b = Math.Min(prefix.Length - 1, (int)Math.Ceiling(start + length));
+        if (b <= a)
+        {
+            return double.MinValue;
+        }
+
+        double v = (prefix[b] - prefix[a]) / (b - a);
+
+        foreach (var r in ex.Ranges)
+        {
+            if (r.Overlaps(start, start + length))
+            {
+                return double.MinValue;
+            }
+        }
+
+        // Penalise black frames and silence inside the window.
+        if (s.ThumbIntervalSeconds > 0 && s.ThumbLuma.Length > 0)
+        {
+            int i0 = (int)Math.Ceiling(start / s.ThumbIntervalSeconds);
+            int i1 = (int)Math.Floor((start + length) / s.ThumbIntervalSeconds);
+            for (int i = i0; i <= i1 && i < s.ThumbLuma.Length; i++)
+            {
+                if (s.ThumbLuma[i] < DarkLuma)
+                {
+                    v -= 0.25;
+                }
+            }
+        }
+
+        if (s.LoudnessDb.Length > 0)
+        {
+            int silent = 0;
+            for (int t = a; t < b && t < s.LoudnessDb.Length; t++)
+            {
+                if (s.LoudnessDb[t] < SilentDb)
+                {
+                    silent++;
+                }
+            }
+
+            v -= 0.5 * silent / (b - a);
+        }
+
+        return v;
+    }
+
+    /// <summary>Moves a start to the nearest keyframe (≈ shot cut) within ±2 s, staying in the zone.</summary>
+    internal static double SnapToCut(float[] keyframes, double start, double min, double max)
+    {
+        if (keyframes.Length == 0)
+        {
+            return start;
+        }
+
+        int idx = Array.BinarySearch(keyframes, (float)start);
+        if (idx < 0)
+        {
+            idx = ~idx;
+        }
+
+        double best = start, bestDist = 2.0001;
+        for (int i = Math.Max(0, idx - 3); i < Math.Min(keyframes.Length, idx + 3); i++)
+        {
+            double d = Math.Abs(keyframes[i] - start);
+            if (d < bestDist && keyframes[i] >= min && keyframes[i] <= max)
+            {
+                bestDist = d;
+                best = keyframes[i];
+            }
+        }
+
+        return best;
+    }
+
+    private static double[] Prefix(float[] v)
+    {
+        var p = new double[v.Length + 1];
+        for (int i = 0; i < v.Length; i++)
+        {
+            p[i + 1] = p[i] + v[i];
+        }
+
+        return p;
+    }
+
+    /// <summary>Percentile rank 0..1 with ties averaged.</summary>
+    internal static float[] Ranks(float[] v)
+    {
+        int n = v.Length;
+        var idx = Enumerable.Range(0, n).ToArray();
+        Array.Sort(idx, (x, y) => v[x].CompareTo(v[y]));
+        var r = new float[n];
+        int i = 0;
+        while (i < n)
+        {
+            int j = i;
+            while (j + 1 < n && v[idx[j + 1]] == v[idx[i]])
+            {
+                j++;
+            }
+
+            float rank = n == 1 ? 0.5f : (float)((i + j) / 2.0 / (n - 1));
+            for (int k = i; k <= j; k++)
+            {
+                r[idx[k]] = rank;
+            }
+
+            i = j + 1;
+        }
+
+        return r;
+    }
+
+    private static float[] Smooth(float[] v, int radius)
+    {
+        var p = new double[v.Length + 1];
+        for (int i = 0; i < v.Length; i++)
+        {
+            p[i + 1] = p[i] + v[i];
+        }
+
+        var r = new float[v.Length];
+        for (int i = 0; i < v.Length; i++)
+        {
+            int a = Math.Max(0, i - radius), b = Math.Min(v.Length, i + radius + 1);
+            r[i] = (float)((p[b] - p[a]) / (b - a));
+        }
+
+        return r;
+    }
+
+    private static double Variance(float[] v)
+    {
+        if (v.Length == 0)
+        {
+            return 0;
+        }
+
+        double mean = v.Average(x => (double)x);
+        return v.Average(x => (x - mean) * (x - mean));
+    }
+
+    [GeneratedRegex(@"credit|end\s*titles?|ending", RegexOptions.IgnoreCase)]
+    private static partial Regex CreditsRegex();
+}
