@@ -6,6 +6,7 @@
     "overview": "Local trailers from your own footage",
     "owner": "szy-cmd",
     "category": "Metadata",
+    "imageUrl": "https://raw.githubusercontent.com/szy-cmd/jellyfin-plugin-previewclips/main/assets/logo.png",
     "versions": []
   }
 ]

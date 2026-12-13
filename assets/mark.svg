@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Preview Clips mark: a play button cut into three segments — a clip assembled from moments. -->
+  <defs>
+    <linearGradient id="pcG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#AA5CC3"/>
+      <stop offset="1" stop-color="#00A4DC"/>
+    </linearGradient>
+    <linearGradient id="pcBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1d2e"/>
+      <stop offset="1" stop-color="#0d0f18"/>
+    </linearGradient>
+    <mask id="pcPlay">
+      <!-- rounded triangle: polygon + thick round-joined stroke -->
+      <polygon points="168,128 168,384 392,256" fill="#fff" stroke="#fff" stroke-width="56" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#pcBg)"/>
+  <!-- film perforations -->
+  <g fill="#ffffff" opacity=".07">
+    <rect x="60" y="40" width="36" height="24" rx="6"/><rect x="136" y="40" width="36" height="24" rx="6"/>
+    <rect x="212" y="40" width="36" height="24" rx="6"/><rect x="288" y="40" width="36" height="24" rx="6"/>
+    <rect x="364" y="40" width="36" height="24" rx="6"/><rect x="420" y="40" width="36" height="24" rx="6" opacity="0"/>
+    <rect x="60" y="448" width="36" height="24" rx="6"/><rect x="136" y="448" width="36" height="24" rx="6"/>
+    <rect x="212" y="448" width="36" height="24" rx="6"/><rect x="288" y="448" width="36" height="24" rx="6"/>
+    <rect x="364" y="448" width="36" height="24" rx="6"/>
+  </g>
+  <!-- three segments with gaps, masked to the play shape -->
+  <g mask="url(#pcPlay)" fill="url(#pcG)">
+    <rect x="130" y="90" width="78" height="332"/>
+    <rect x="224" y="90" width="78" height="332" opacity=".88"/>
+    <rect x="318" y="90" width="120" height="332" opacity=".76"/>
+  </g>
+</svg>

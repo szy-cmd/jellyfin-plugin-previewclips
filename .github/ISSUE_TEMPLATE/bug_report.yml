@@ -1,0 +1,40 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please fill in what you can; logs help most.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      placeholder: e.g. 0.2.0.0 (Dashboard → Plugins → My Plugins)
+    validations:
+      required: true
+  - type: input
+    id: jellyfin-version
+    attributes:
+      label: Jellyfin version and OS
+      placeholder: e.g. 12.2.0 on Windows 11 / Docker on Unraid
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: movie
+    attributes:
+      label: The movie file (if it's about one movie)
+      description: Container, video codec, HDR or not, size. `ffprobe -hide_banner <file>` output is ideal.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log
+      description: Dashboard → Logs. Lines containing `PreviewClips` around the time of the problem.
+      render: text

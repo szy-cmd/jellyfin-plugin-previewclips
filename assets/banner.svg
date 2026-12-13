@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <!-- Plugin catalog image (16:9), shown in Jellyfin's Plugins page. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#AA5CC3"/>
+      <stop offset="1" stop-color="#00A4DC"/>
+    </linearGradient>
+    <radialGradient id="bg" cx=".3" cy=".45" r=".9">
+      <stop offset="0" stop-color="#222642"/>
+      <stop offset="1" stop-color="#0b0d15"/>
+    </radialGradient>
+    <mask id="play">
+      <polygon points="210,230 210,490 438,360" fill="#fff" stroke="#fff" stroke-width="60" stroke-linejoin="round"/>
+    </mask>
+    <pattern id="perf" width="64" height="40" patternUnits="userSpaceOnUse">
+      <rect x="14" y="10" width="36" height="20" rx="5" fill="#fff"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <!-- film strip edges -->
+  <rect y="22" width="1280" height="40" fill="url(#perf)" opacity=".06"/>
+  <rect y="658" width="1280" height="40" fill="url(#perf)" opacity=".06"/>
+  <!-- mark -->
+  <g mask="url(#play)" fill="url(#g)">
+    <rect x="170" y="190" width="80" height="340"/>
+    <rect x="266" y="190" width="80" height="340" opacity=".88"/>
+    <rect x="362" y="190" width="120" height="340" opacity=".76"/>
+  </g>
+  <!-- wordmark -->
+  <text x="540" y="350" font-family="Segoe UI, Noto Sans, Arial, sans-serif" font-size="104" font-weight="600" fill="#ffffff" letter-spacing="-1">Preview Clips</text>
+  <text x="544" y="420" font-family="Segoe UI, Noto Sans, Arial, sans-serif" font-size="38" fill="#a9b0c8">Local trailers from your own films</text>
+  <!-- three segment ticks under the subtitle -->
+  <g fill="url(#g)">
+    <rect x="546" y="456" width="64" height="8" rx="4"/>
+    <rect x="622" y="456" width="64" height="8" rx="4" opacity=".85"/>
+    <rect x="698" y="456" width="64" height="8" rx="4" opacity=".7"/>
+  </g>
+</svg>
