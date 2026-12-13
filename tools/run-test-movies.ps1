@@ -1,6 +1,6 @@
 # Renders quick + full clips for the reference test movies listed in tools\test-films.local.json into test-output\ (on D:).
 # Keyframes and intro/credits segments come from a COPY of jellyfin.db (pass -Database).
-param([Parameter(Mandatory)][string]$Database)
+param([Parameter(Mandatory)][string]$Database, [string[]]$Tiers = @('quick', 'full'))
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 . (Join-Path $repo 'env.ps1')
@@ -15,9 +15,10 @@ foreach ($m in $movies) {
     $n++
     Write-Progress -Activity 'Test renders' -Status "Movie $n/$($movies.Count): $(Split-Path $m.File -Leaf)" -PercentComplete ([int](100 * ($n - 1) / $movies.Count))
     Write-Host "=== $(Split-Path $m.File -Leaf)"
-    & $cli $m.File --out $out --db $Database --item $m.Item --quick
-    if ($LASTEXITCODE) { throw "quick failed" }
-    & $cli $m.File --out $out --db $Database --item $m.Item
-    if ($LASTEXITCODE) { throw "full failed" }
+    foreach ($tier in $Tiers) {
+        [string[]]$tierArgs = if ($tier -eq 'full') { @() } else { @("--$tier") }
+        & $cli $m.File --out $out --db $Database --item $m.Item @tierArgs
+        if ($LASTEXITCODE) { throw "$tier failed" }
+    }
 }
 Write-Progress -Activity 'Test renders' -Completed

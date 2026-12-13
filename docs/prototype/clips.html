@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview Clips: clips made so far</title>
+<!-- Gallery of rendered test clips. Data: clips-data.js (tools/make-clips-gallery.py, git-ignored). -->
+<link rel="stylesheet" href="movies.css?v=1">
+<style>
+  .cg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+  .cg-card { background: var(--card); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+  .cg-card video { width: 100%; aspect-ratio: 16/9; background: #000; display: block; }
+  .cg-body { padding: 10px 14px 14px; display: grid; gap: 8px; }
+  .cg-title { font-weight: 500; }
+  .cg-title span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .cg-kind { color: var(--muted); font-size: .82rem; }
+  .cg-moments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cg-moment { background: var(--card-2); border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; cursor: pointer; text-align: left; display: grid; gap: 4px; }
+  .cg-moment:hover, .cg-moment.is-playing { border-color: var(--accent); }
+  .cg-moment small { color: var(--muted); }
+  .cg-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="ml-page">
+  <header class="ml-header">
+    <div class="ml-brand">
+      <h1>Preview Clips</h1>
+      <nav class="ml-tabs" aria-label="Plugin sections">
+        <a href="#" class="ml-tab">Settings</a>
+        <a href="movies.html" class="ml-tab">Movies</a>
+        <a href="clips.html" class="ml-tab" aria-current="page">Clips made so far</a>
+      </nav>
+    </div>
+  </header>
+  <section class="ml-summary">
+    <p id="cgSummary" class="ml-summary-text"></p>
+    <p class="ml-hint">These are the actual rendered files: 3 moments &times; 10 s, picked pace-first. Click a moment to jump to it in the clip. Only one clip plays at a time.</p>
+  </section>
+  <div id="cgGrid" class="cg-grid"></div>
+</div>
+<script src="clips-data.js"></script>
+<script>
+(() => {
+  const clips = window.PC_CLIPS || [];
+  const fmt = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const total = clips.reduce((a, c) => a + c.sizeMb, 0);
+  document.getElementById('cgSummary').innerHTML = clips.length
+    ? `<b>${clips.length}</b> preview clips &middot; ${total.toFixed(0)} MB in total &middot; about ${(total / clips.length).toFixed(1)} MB each`
+    : 'No clips yet. Run <code>python -I tools/make-clips-gallery.py --db &lt;copy of jellyfin.db&gt;</code>.';
+  const grid = document.getElementById('cgGrid');
+  clips.forEach((c) => {
+    const card = document.createElement('article');
+    card.className = 'cg-card';
+    let offset = 0;
+    const moments = c.segments.map((s, i) => { const at = offset; offset += s.length; return `<button class="cg-moment" data-at="${at}" data-end="${offset}">
+        <span>Moment ${i + 1} <small>at ${fmt(s.start)}</small></span>
+        <span class="ml-meter" title="Liveliness ${Math.round(s.score * 100)} %"><span style="width:${Math.round(s.score * 100)}%"></span></span></button>`; }).join('');
+    card.innerHTML = `<video src="${c.src}" poster="${c.poster}" controls preload="none" playsinline></video>
+      <div class="cg-body">
+        <div><div class="cg-title">${esc(c.title)}<span>${c.year || ''}</span></div><div class="cg-kind">${esc(c.kind || '')}</div></div>
+        <div class="cg-moments">${moments}</div>
+        <div class="cg-foot"><span>${c.sizeMb} MB &middot; ${Math.round(offset)} s</span><span>${esc(c.notes.join(' '))}</span></div>
+      </div>`;
+    const v = card.querySelector('video');
+    const btns = [...card.querySelectorAll('.cg-moment')];
+    btns.forEach((b) => b.addEventListener('click', () => { v.currentTime = +b.dataset.at + 0.05; v.play(); }));
+    v.addEventListener('timeupdate', () => btns.forEach((b) => b.classList.toggle('is-playing', v.currentTime >= +b.dataset.at && v.currentTime < +b.dataset.end)));
+    v.addEventListener('play', () => document.querySelectorAll('video').forEach((o) => { if (o !== v) o.pause(); }));
+    grid.appendChild(card);
+  });
+})();
+</script>
+</body>
+</html>
