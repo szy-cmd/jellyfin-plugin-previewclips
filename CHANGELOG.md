@@ -2,6 +2,9 @@
 
 Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.w` section becomes the release notes and the manifest changelog.
 
+## 0.2.0.1 (2026-12-13)
+- Movies page: movies left queued after Stop or a restart show as paused with a Start button, instead of looking stuck on "Making preview clips".
+
 ## 0.2.0.0 (2026-12-13)
 - Changing resolution or quality now offers to re-make existing clips (old clips keep playing until replaced).
 - 4K (2160p) output option; never upscales.

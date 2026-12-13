@@ -35,7 +35,8 @@ export default function (view) {
   const groupEls = new Map(), rowEls = new Map();
 
   // Rendering = something is queued or being rendered. The task running with nothing queued is only analysing.
-  const running = () => movies.some((m) => m.status === 'queued' || m.status === 'working');
+  // Rendering = the task is actually running. Movies left queued after a Stop or restart wait for Start.
+  const running = () => (task.state === 'Running' || task.state === 'Cancelling') && movies.some((m) => m.status === 'queued' || m.status === 'working');
   // The task analyses during its first quarter; after that it is rendering or finishing up.
   const analysing = () => task.state === 'Running' && !running() && (task.progress ?? 0) < 25;
 
@@ -61,7 +62,7 @@ export default function (view) {
     if (!running()) {
       return [
         { key: 'new', title: 'Being analysed', items: has('new'), note: 'Moments are picked in a few seconds per movie', hideEmpty: true },
-        { key: 'ready', title: firstBatch ? 'No clip yet' : 'Ready to render', items: has('planned'), note: 'Moments picked automatically', hideEmpty: firstBatch },
+        { key: 'ready', title: firstBatch ? 'No clip yet' : 'Ready to render', items: has('planned', 'queued'), note: 'Moments picked automatically', hideEmpty: firstBatch },
         { key: 'done', title: 'Done', items: has('done'), hideEmpty: true },
         { key: 'skipped', title: 'Skipped', items: has('skipped'), note: 'No clip will be made' },
         { key: 'attention', title: 'Needs attention', items: has('attention', 'failed'), note: 'Hover for the reason', cls: 'attention', hideEmpty: true },
@@ -123,7 +124,7 @@ export default function (view) {
       let actions = '';
       if (m.status === 'planned') actions = `<button class="ml-link" data-act="skip">Skip</button>${edit}`;
       else if (m.status === 'skipped') actions = `<button class="ml-link" data-act="unskip">Undo skip</button>`;
-      else if (m.status === 'queued') actions = '<span class="ml-badge queued">Waiting</span>';
+      else if (m.status === 'queued') actions = running() ? '<span class="ml-badge queued">Waiting</span>' : `<span class="ml-badge queued">Paused</span>${edit}`;
       else if (m.status === 'done') actions = `<span class="ml-badge done">&#10003; Ready</span>${edit}`;
       else if (m.status === 'failed') actions = `<span class="ml-badge fail">Failed</span>${edit}`;
       const poster = ApiClient.getScaledImageUrl(m.id, { type: 'Primary', maxHeight: 108 });
@@ -191,8 +192,9 @@ export default function (view) {
     const scanning = analysing();
     $('mlIntro').hidden = busy || scanning;
     $('mlOverall').hidden = !(busy || scanning);
-    $('mlStart').disabled = busy || analysing() || planned + n('failed') === 0;
-    $('mlStart').textContent = busy ? 'Rendering…' : `Start (${planned + n('failed')})`;
+    const startable = planned + n('failed', 'queued');
+    $('mlStart').disabled = busy || analysing() || startable === 0;
+    $('mlStart').textContent = busy ? 'Rendering…' : `Start (${startable})`;
     $('mlIntro').innerHTML = !librariesChosen ? 'Choose your libraries in Settings first.'
       : firstBatch ? 'New movies get clips automatically. Movies listed under <b>No clip yet</b> are rendered on the next run, or press <b>Start</b> to do it now.'
       : 'Each movie below already has its liveliest moments picked. Hover a title (or tap it) to see them. Skip any you don’t want, then press <b>Start</b>. Movies you add later get clips automatically.';
