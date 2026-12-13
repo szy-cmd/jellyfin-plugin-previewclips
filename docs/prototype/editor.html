@@ -6,7 +6,7 @@
 <title>Preview Clips: movie editor prototype</title>
 <!-- Prototype of the per-movie editor. Styled after Jellyfin's dark dashboard.
      Data comes from data.js (generated from a real movie by tools/make-prototype.ps1). -->
-<link rel="stylesheet" href="editor.css?v=5">
+<link rel="stylesheet" href="editor.css?v=7">
 </head>
 <body>
 <div class="pc-page">
@@ -20,56 +20,73 @@
     <span class="pc-status" id="pcStatus"></span>
   </header>
 
+  <section class="pc-guide" aria-label="How this works">
+    <div class="pc-step"><span class="n">1</span><div><b>We pick the moments</b><br>Segments are chosen from the liveliest spoiler-safe parts of the film: fast cuts, motion and sound.</div></div>
+    <div class="pc-step"><span class="n">2</span><div><b>Adjust if you like</b><br>Drag a numbered marker, or select one and click anywhere on the filmstrip to move it there.</div></div>
+    <div class="pc-step"><span class="n">3</span><div><b>Render once</b><br>Nothing is encoded while you edit. Choose <b>Save &amp; render</b> when it looks right.</div></div>
+  </section>
+
   <section class="pc-top">
-    <div class="pc-player-card">
-      <video id="pcPlayer" controls preload="metadata"></video>
-      <div class="pc-player-caption" id="pcPlayerCaption">Current clip</div>
+    <div class="pc-stage-card">
+      <div class="pc-stage-tabs" role="tablist">
+        <button role="tab" id="pcTabSeg" aria-selected="true">Selected segment</button>
+        <button role="tab" id="pcTabClip" aria-selected="false">Finished clip</button>
+        <span class="pc-stage-title" id="pcStageTitle"></span>
+      </div>
+
+      <div class="pc-stage" id="pcStage">
+        <div class="pc-stage-frame" id="pcStageFrame"><img id="pcStageSharp" alt=""></div>
+        <video id="pcStageVideo" playsinline hidden></video>
+        <button class="pc-stage-nav prev" id="pcPrevSeg" aria-label="Previous segment" title="Previous segment">&#8249;</button>
+        <button class="pc-stage-nav next" id="pcNextSeg" aria-label="Next segment" title="Next segment">&#8250;</button>
+        <button class="pc-stage-play" id="pcPlayMoment" aria-label="Play this moment"><span>&#9654;</span><em>Play this moment</em></button>
+        <div class="pc-stage-busy" id="pcStageBusy" hidden><i></i>Preparing a preview of this moment…</div>
+        <div class="pc-stage-time" id="pcStageTime"></div>
+      </div>
+
+      <div class="pc-context" id="pcContext" aria-label="Frames around the selected segment"></div>
+      <div class="pc-stage-meta" id="pcStageMeta"></div>
+
+      <div class="pc-clip-pane" id="pcClipPane" hidden>
+        <video id="pcPlayer" controls preload="metadata"></video>
+        <div class="pc-player-caption" id="pcPlayerCaption">Current clip</div>
+      </div>
     </div>
 
     <div class="pc-controls-card">
-      <div class="pc-field-label">This movie uses</div>
-      <div class="pc-segmented" role="radiogroup" id="pcMode">
-        <button role="radio" data-mode="auto" aria-checked="true">Global settings</button>
-        <button role="radio" data-mode="custom" aria-checked="false">Custom</button>
-        <button role="radio" data-mode="excluded" aria-checked="false">No clip</button>
-      </div>
-      <p class="pc-help" id="pcModeHelp"></p>
+      <h2>This movie's preview clip</h2>
 
-      <div class="pc-row" id="pcShapeRow">
-        <label class="pc-stepper">
-          <span>Clip length</span>
+      <label class="pc-switch">
+        <input type="checkbox" id="pcEnabled" checked>
+        <span class="track"><span class="knob"></span></span>
+        <span class="txt">Make a preview clip for this movie</span>
+      </label>
+
+      <div class="pc-source" id="pcSource"></div>
+
+      <div class="pc-shape" id="pcShapeRow">
+        <div class="pc-shape-row">
+          <div><b>Clip length</b><small>Total length of the preview</small></div>
           <span class="pc-stepper-box">
             <button data-step="len" data-d="-5" aria-label="Shorter">&minus;</button>
             <output id="pcLen">30 s</output>
             <button data-step="len" data-d="5" aria-label="Longer">+</button>
           </span>
-        </label>
-        <label class="pc-stepper">
-          <span>Segments</span>
+        </div>
+        <div class="pc-shape-row">
+          <div><b>Segments</b><small id="pcSegHint">The short pieces the clip is cut from</small></div>
           <span class="pc-stepper-box">
             <button data-step="seg" data-d="-1" aria-label="Fewer">&minus;</button>
             <output id="pcSeg">3</output>
             <button data-step="seg" data-d="1" aria-label="More">+</button>
           </span>
-        </label>
-      </div>
-      <div class="pc-row">
-        <button class="pc-btn" id="pcRepick" title="Let the planner choose segments again">&#8635; Re-pick automatically</button>
+        </div>
       </div>
 
-      <div class="pc-legend">
-        <span><i class="sw sw-skip"></i>Opening (skipped)</span>
-        <span><i class="sw sw-allowed"></i>Spoiler-safe</span>
-        <span><i class="sw sw-spoiler"></i>After spoiler limit</span>
-        <span><i class="sw sw-credits"></i>Credits</span>
-      </div>
+      <button class="pc-btn pc-btn-block" id="pcRepick">&#8635; Pick new moments<small>Chooses the liveliest spoiler-safe moments again</small></button>
+
+      <p class="pc-help pc-foot-note">Changes here only affect this movie. Defaults for all movies are in the <b>Settings</b> tab.</p>
     </div>
-  </section>
-
-  <section class="pc-guide" aria-label="How this works">
-    <div class="pc-step"><span class="n">1</span><div><b>We pick the moments</b><br>Segments are chosen from the liveliest spoiler-safe parts of the film: fast cuts, motion and sound.</div></div>
-    <div class="pc-step"><span class="n">2</span><div><b>Adjust if you like</b><br>Drag a numbered marker, or select one and click anywhere on the filmstrip to move it there.</div></div>
-    <div class="pc-step"><span class="n">3</span><div><b>Render once</b><br>Nothing is encoded while you edit. Choose <b>Save &amp; render</b> when it looks right.</div></div>
   </section>
 
   <section class="pc-timeline-card" id="pcTimelineCard">
@@ -114,7 +131,7 @@
 
 <div class="pc-toast" id="pcToast" hidden></div>
 
-<script src="data.js?v=5"></script>
-<script type="module" src="editor.js?v=5"></script>
+<script src="data.js?v=7"></script>
+<script type="module" src="editor.js?v=7"></script>
 </body>
 </html>

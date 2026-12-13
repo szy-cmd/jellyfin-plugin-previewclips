@@ -268,6 +268,23 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
 - **To do:** some WEB sources have black bars baked into the picture (Film C, an IMAX WEB release). Add `cropdetect` on a few frames and crop before scaling.
 - **Editor UX:** the timeline opens zoomed to the spoiler-safe part, because on a full 2-hour timeline a 7.5 s segment is a hairline. Zoom steps go whole film → safe part → 2× / 4× / 8×.
 
+## 8b. Editor decisions after user review (2026-12-13)
+- **Segments are fixed-length markers:** 3 × 10 s by default, 8 at most. Dragging only moves a marker. Clicking the filmstrip moves the selected one there. Changing one segment's length is an advanced option on its card.
+- **Large stage on top, timeline below.** The stage shows the selected segment:
+  - a sharp frame;
+  - a 6-frame context strip (just before / 4 inside / just after);
+  - **Play this moment**, which plays the real footage with sound;
+  - a second tab with the finished clip.
+- **Near-instant by design:**
+  - The trickplay frame shows immediately, then a sharp frame (≈0.5 s, hardware decode) replaces it.
+  - When the editor opens, and right after every edit, every segment's frames and 540p moment preview are prepared in the background (≈3 s each). Selecting then takes ≈25 ms and play starts in under 100 ms.
+  - New API endpoints: `GET /PreviewClips/Movies/{id}/Frame?t=` and `GET /PreviewClips/Movies/{id}/Moment?start=&length=`, both cached. Jellyfin's own HLS transcoding is an alternative for Moment.
+- **Plain-language panel:**
+  - An on/off switch: "Make a preview clip for this movie".
+  - A status line: "picked automatically" / "adjusted by hand · Back to automatic". Custom is a state, not a mode to choose.
+  - Steppers labelled "3 × 10 s each". The zone legend is dropped; the timeline labels the zones itself.
+- **Liveliness weights:** pace (cuts 30 % + motion 25 %), sound 30 %, colour 15 %. The minimum gap scales with the film so segments spread out.
+
 ## 9. Phases
 | Phase | Delivers | Your checkpoint |
 |---|---|---|
