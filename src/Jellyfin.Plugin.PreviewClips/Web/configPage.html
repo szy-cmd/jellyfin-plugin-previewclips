@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Preview Clips</title>
+</head>
+<body>
+    <div id="previewClipsPage" data-role="page" class="page type-interior pluginConfigurationPage withTabs"
+         data-require="emby-input,emby-button,emby-select,emby-checkbox"
+         data-controller="__plugin/PreviewClipsJs">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="previewClipsForm">
+                    <div class="verticalSection verticalSection-extrabottompadding">
+                        <div class="sectionTitleContainer flex align-items-center">
+                            <h2 class="sectionTitle">Preview Clips</h2>
+                        </div>
+                        <p class="fieldDescription">Short local trailers made from your own movies.</p>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Clip</h3>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="ClipLengthSeconds" min="10" max="120" label="Clip length (seconds)" />
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="SegmentCount" min="1" max="10" label="Segments per clip" />
+                            <div class="fieldDescription" id="segmentHint"></div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Where to sample</h3>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="SkipStartSeconds" min="0" max="1800" label="Skip the opening (seconds)" />
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="SpoilerLimitPercent" min="10" max="90" label="Spoiler limit (% of runtime)" />
+                            <div class="fieldDescription">Segments are never taken after this point.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="MinGapSeconds" min="0" max="900" label="Minimum gap between segments (seconds)" />
+                        </div>
+                        <div class="checkboxContainer">
+                            <label><input is="emby-checkbox" type="checkbox" id="SkipCredits" /><span>Skip credits</span></label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label><input is="emby-checkbox" type="checkbox" id="SkipIntroSegments" /><span>Skip intro segments</span></label>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Output</h3>
+                        <div class="selectContainer">
+                            <select is="emby-select" id="OutputHeight" label="Resolution">
+                                <option value="480">480p</option>
+                                <option value="720">720p</option>
+                                <option value="1080">1080p</option>
+                            </select>
+                        </div>
+                        <div class="selectContainer">
+                            <select is="emby-select" id="Quality" label="Quality">
+                                <option value="Small">Small (CRF 26)</option>
+                                <option value="Balanced">Balanced (CRF 23)</option>
+                                <option value="High">High (CRF 20)</option>
+                            </select>
+                        </div>
+                        <div class="selectContainer">
+                            <select is="emby-select" id="AudioBitrateKbps" label="Audio bitrate">
+                                <option value="96">96 kbps</option>
+                                <option value="128">128 kbps</option>
+                                <option value="160">160 kbps</option>
+                            </select>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label><input is="emby-checkbox" type="checkbox" id="NormalizeLoudness" /><span>Normalise loudness</span></label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

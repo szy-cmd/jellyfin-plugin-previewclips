@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "dbf81048-4d10-43f7-b164-f7dbd0718f30",
+    "name": "Preview Clips",
+    "description": "Makes short preview clips (local trailers) from the movies already in your library, so trailer players such as the Media Bar show your own footage instead of YouTube trailers. Configurable segments, spoiler-safe sampling, trickplay-based segment editor.",
+    "overview": "Local trailers from your own footage",
+    "owner": "szy-cmd",
+    "category": "Metadata",
+    "versions": []
+  }
+]
