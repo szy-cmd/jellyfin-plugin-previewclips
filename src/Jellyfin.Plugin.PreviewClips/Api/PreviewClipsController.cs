@@ -61,7 +61,7 @@ public sealed class PreviewClipsController : ControllerBase
             });
         }
 
-        return Ok(new { Movies = list, Task = TaskState(), Plugin.Instance!.Configuration.FirstBatchStarted, LibrariesChosen = Plugin.Instance.Configuration.LibraryIds.Length > 0 });
+        return Ok(new { Movies = list, Task = TaskState(), Current = CurrentRender(), Plugin.Instance!.Configuration.FirstBatchStarted, LibrariesChosen = Plugin.Instance.Configuration.LibraryIds.Length > 0 });
     }
 
     /// <summary>Just the task's state, for polling while it runs.</summary>
@@ -293,6 +293,9 @@ public sealed class PreviewClipsController : ControllerBase
         _store.Save(rec);
         return NoContent();
     }
+
+    private static object? CurrentRender()
+        => RenderProgress.Current is { } c ? new { Id = c.Id.ToString("N"), Progress = c.Fraction } : null;
 
     private object TaskState()
     {

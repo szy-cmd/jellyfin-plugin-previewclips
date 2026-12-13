@@ -85,9 +85,16 @@ public sealed class MakePreviewClipsTask : IScheduledTask
             var movie = byId[rec.Id];
             rec.Status = ClipStatus.Rendering;
             _store.Save(rec);
+            int index = i;
+            var movieProgress = new Progress<double>(f =>
+            {
+                RenderProgress.Set(rec.Id, f);
+                progress.Report(25 + (75.0 * (index + f) / work.Count));
+            });
+            RenderProgress.Set(rec.Id, 0);
             try
             {
-                await _clips.RenderAsync(movie, rec, cancellationToken).ConfigureAwait(false);
+                await _clips.RenderAsync(movie, rec, cancellationToken, movieProgress).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -101,6 +108,11 @@ public sealed class MakePreviewClipsTask : IScheduledTask
                 rec.Status = ClipStatus.Failed;
                 rec.Error = ex.Message;
                 _store.Save(rec);
+            }
+
+            finally
+            {
+                RenderProgress.Clear();
             }
 
             progress.Report(25 + (75.0 * (i + 1) / work.Count));

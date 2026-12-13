@@ -253,7 +253,7 @@ public sealed class ClipService
     // ------------------------------------------------------------------ rendering
 
     /// <summary>Renders the clip to a hidden temp file, then swaps it in and lets Jellyfin attach it.</summary>
-    public async Task RenderAsync(Movie movie, MovieRecord rec, CancellationToken ct)
+    public async Task RenderAsync(Movie movie, MovieRecord rec, CancellationToken ct, IProgress<double>? progress = null)
     {
         if (rec.Segments.Count == 0)
         {
@@ -275,7 +275,7 @@ public sealed class ClipService
         try
         {
             var segments = rec.Segments.Select(s => new ClipSegment(s.Start, s.Length)).ToList();
-            await new ClipRenderer(_encoder.EncoderPath).RenderAsync(source, segments, settings, temp, fingerprint, ct).ConfigureAwait(false);
+            await new ClipRenderer(_encoder.EncoderPath).RenderAsync(source, segments, settings, temp, fingerprint, ct, progress).ConfigureAwait(false);
             File.Move(temp, final, true);
         }
         finally
@@ -331,7 +331,14 @@ public sealed class ClipService
     }
 
     private Task RefreshAsync(Movie movie, CancellationToken ct)
-        => movie.RefreshMetadata(new MetadataRefreshOptions(new DirectoryService(_fileSystem)), ct);
+        => movie.RefreshMetadata(
+            new MetadataRefreshOptions(new DirectoryService(_fileSystem))
+            {
+                // Only re-read the folder so the new trailer is picked up; no online lookups or image downloads.
+                MetadataRefreshMode = MetadataRefreshMode.ValidationOnly,
+                ImageRefreshMode = MetadataRefreshMode.ValidationOnly,
+            },
+            ct);
 
     /// <summary>True when the file carries our ownership tag.</summary>
     public async Task<bool> IsOursAsync(string path, CancellationToken ct)

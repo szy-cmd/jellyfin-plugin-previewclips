@@ -100,10 +100,27 @@ public sealed class ClipRenderer
         ClipSettings settings,
         string outputPath,
         string fingerprint,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<double>? progress = null)
     {
         var args = BuildArguments(source, segments, settings, outputPath, fingerprint);
-        var r = await ProcessRunner.RunAsync(_ffmpeg, args, ct).ConfigureAwait(false);
+        Action<string>? onLine = null;
+        if (progress is not null)
+        {
+            // ffmpeg writes key=value progress blocks to stdout; out_time_us is the position in the output.
+            args.InsertRange(args.Count - 1, ["-progress", "pipe:1", "-nostats"]);
+            double total = Math.Max(1, segments.Sum(s => s.Length));
+            onLine = line =>
+            {
+                if (line.StartsWith("out_time_us=", StringComparison.Ordinal)
+                    && long.TryParse(line.AsSpan(12), out var us) && us >= 0)
+                {
+                    progress.Report(Math.Clamp(us / 1_000_000.0 / total, 0, 1));
+                }
+            };
+        }
+
+        var r = await ProcessRunner.RunAsync(_ffmpeg, args, ct, onLine).ConfigureAwait(false);
         if (r.ExitCode != 0 || !File.Exists(outputPath) || new FileInfo(outputPath).Length == 0)
         {
             TryDelete(outputPath);

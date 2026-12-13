@@ -30,7 +30,7 @@ export default function (view) {
   const root = view.querySelector('.pcm');
   const $ = (id) => root.querySelector('#' + id);
   let movies = [], byId = new Map(), task = { state: 'Idle' }, firstBatch = false, librariesChosen = true;
-  let query = '', poll = 0, ac = null;
+  let query = '', poll = 0, ac = null, current = null, batch = null;
   const open = { new: true, ready: true, skipped: false, attention: false, working: true, queued: true, done: true };
   const groupEls = new Map(), rowEls = new Map();
 
@@ -44,12 +44,14 @@ export default function (view) {
       movies = data.movies.map((m) => ({ ...m, status: STATUS[m.status] ?? 'planned', reason: m.status === 'Failed' ? 'Last render failed: ' + (m.error ?? 'unknown error') : m.reason }));
       byId = new Map(movies.map((m) => [m.id, m]));
       task = data.task; firstBatch = data.firstBatchStarted; librariesChosen = data.librariesChosen;
+      current = data.current ?? null;
+      if (current) { const w = byId.get(current.id); if (w) w.progress = current.progress; }
       render();
     } catch {
       $('mlSummaryText').textContent = 'Could not load the movie list.';
     }
     clearTimeout(poll);
-    if (running() || analysing() || movies.some((m) => m.status === 'new')) poll = setTimeout(load, running() || analysing() ? 2500 : 6000);
+    if (running() || analysing() || movies.some((m) => m.status === 'new')) poll = setTimeout(load, running() ? 1000 : analysing() ? 2500 : 6000);
   }
 
   // ------------------------------------------------------------------ groups
@@ -113,7 +115,7 @@ export default function (view) {
       const sub = m.status === 'attention' || m.status === 'failed' ? esc(m.reason)
         : m.status === 'new' ? 'Picking moments…'
         : m.status === 'done' ? `Clip ready &middot; ${m.segments.length} moments &middot; ${m.clipSizeMb ?? '?'} MB${m.custom ? ' &middot; picked by hand' : ''}`
-        : m.status === 'working' ? 'Rendering&hellip;'
+        : m.status === 'working' ? 'Making the clip&hellip;'
         : `${runtime(m.runtime)} &middot; moments at ${m.segments.map((s) => fmt(s.start)).join(', ')}${m.custom ? ' (by hand)' : ''}`;
       const edit = `<a is="emby-linkbutton" class="ml-link" href="#/configurationpage?name=PreviewClipsEditor&id=${m.id}">Edit</a>`;
       let actions = '';
@@ -127,10 +129,12 @@ export default function (view) {
         <div class="ml-name"><div class="ml-title">${esc(m.title)}<span class="ml-year">${m.year || ''}</span></div><div class="ml-sub">${sub}</div></div>
         <div class="ml-thumbs">${thumbs}</div>
         <div class="ml-row-actions">${actions}</div>
-        ${m.status === 'working' ? '<div class="ml-progress indeterminate"><span></span></div>' : ''}`;
+        ${m.status === 'working' ? '<div class="ml-progress"><span></span></div>' : ''}`;
       el.querySelector('[data-act="skip"]')?.addEventListener('click', () => setSkip(m.id, true));
       el.querySelector('[data-act="unskip"]')?.addEventListener('click', () => setSkip(m.id, false));
     }
+    const bar = el.querySelector('.ml-progress span');
+    if (bar) bar.style.width = Math.round((m.progress ?? 0) * 100) + '%';
     el.hidden = !!query && !m.title.toLowerCase().includes(query);
     return el;
   }
@@ -199,9 +203,15 @@ export default function (view) {
     }
     const total = done + n('queued', 'working');
     const mb = movies.reduce((a, m) => a + (m.status === 'done' ? m.clipSizeMb ?? 0 : 0), 0);
-    $('mlOverallFill').style.width = (total ? (done / total) * 100 : 0) + '%';
+    const frac = movies.find((m) => m.status === 'working')?.progress ?? 0;
+    $('mlOverallFill').style.width = (total ? ((done + frac) / total) * 100 : 0) + '%';
     $('mlSummaryText').innerHTML = `Making preview clips &middot; <b>${done}</b> of ${total} done`;
-    $('mlOverallText').textContent = `${done} of ${total} done · about ${Math.max(1, Math.round((total - done) * 15 / 60))} min left · ${mb.toFixed(0)} MB so far`;
+    // Time left from the speed seen so far in this batch (about 15 s a movie until there is something to measure).
+    if (!batch || batch.total !== total) batch = { t0: performance.now(), done0: done + frac, total };
+    const made = done + frac - batch.done0, secs = (performance.now() - batch.t0) / 1000;
+    const per = made > 0.3 && secs > 5 ? secs / made : 15;
+    const left = Math.max(0, (total - done - frac) * per);
+    $('mlOverallText').textContent = `${done} of ${total} done · ${left < 60 ? 'less than a minute' : 'about ' + Math.round(left / 60) + ' min'} left · ${mb.toFixed(0)} MB so far`;
   }
 
   // ------------------------------------------------------------------ actions
