@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/szy-cmd/jellyfin-plugin-previewclips/main/assets/logo.png",
     "versions": [
       {
+        "version": "0.2.0.1",
+        "changelog": "- Movies page: movies left queued after Stop or a restart show as paused with a Start button, instead of looking stuck on \"Making preview clips\".",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/szy-cmd/jellyfin-plugin-previewclips/releases/download/v0.2.0.1/preview-clips_0.2.0.1.zip",
+        "checksum": "103282963362cda8c131242b2aa3024d",
+        "timestamp": "2026-12-13T15:45:55Z"
+      },
+      {
         "version": "0.2.0.0",
         "changelog": "- Changing resolution or quality now offers to re-make existing clips (old clips keep playing until replaced).\n- 4K (2160p) output option; never upscales.\n- Removes black bars above and below the picture; never cuts into films that change aspect ratio, side bars are kept.\n- Uses the NVIDIA GPU (NVENC) when Jellyfin's transcoding does; falls back to the CPU.\n- Own entry under Plugins in the dashboard sidebar.",
         "targetAbi": "12.2.0.0",
