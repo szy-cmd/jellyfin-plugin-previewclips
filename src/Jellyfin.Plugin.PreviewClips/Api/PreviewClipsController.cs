@@ -236,9 +236,10 @@ public sealed class PreviewClipsController : ControllerBase
                 break;
         }
 
-        if (rec.Status == ClipStatus.Done && _library.GetMovie(id) is { } movie && !_clips.ClipIsCurrent(movie, rec))
+        if (rec.Status is ClipStatus.Done or ClipStatus.Planned && _library.GetMovie(id) is { } movie)
         {
-            rec.Status = ClipStatus.Planned;
+            // Back to the moments the clip was made from means the clip is current again: no re-render.
+            rec.Status = _clips.ClipIsCurrent(movie, rec) ? ClipStatus.Done : ClipStatus.Planned;
         }
 
         _store.Save(rec);

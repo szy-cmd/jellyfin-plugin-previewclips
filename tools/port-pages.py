@@ -62,6 +62,7 @@ def port_editor():
 <style>
 {scope_css(css, ".pcx")}
 .pcx .pc-page {{ padding-top: 8px; }}
+.pcx .pc-footer {{ position: sticky; left: auto; right: auto; bottom: 0; margin: 16px -4px 0; border-radius: 10px 10px 0 0; z-index: 10; }}
 .pcx .pc-empty {{ padding: 40px; text-align: center; color: var(--muted); }}
 .pcx .pc-link {{ color: var(--accent); padding: 0; }}
 </style>
@@ -114,7 +115,7 @@ $('pcRender').addEventListener('click', async () => {
 });""")
     core = core.replace("""const st = $('pcStatus'); st.textContent = D.status === 'ready' ? 'Clip ready' : D.status; st.className = 'pc-status ' + D.status;
 if (D.clipUrl) { $('pcPlayer').src = D.clipUrl + '#t=8'; $('pcPlayerCaption').textContent = 'Current clip · ' + D.clipInfo; }""",
-"""const STATUS = { Done: ['Clip ready', 'ready'], Planned: ['No clip yet', 'excluded'], Queued: ['Waiting to render', 'outdated'], Rendering: ['Rendering…', 'outdated'], Skipped: ['No clip (skipped)', 'excluded'], Failed: ['Render failed', 'outdated'] };
+"""const STATUS = { Done: ['Clip ready', 'ready'], Planned: D.hasClip ? ['Clip out of date', 'outdated'] : ['No clip yet', 'excluded'], Queued: ['Waiting to render', 'outdated'], Rendering: ['Rendering…', 'outdated'], Skipped: ['No clip (skipped)', 'excluded'], Failed: ['Render failed', 'outdated'] };
 const st = $('pcStatus'); const [stText, stCls] = STATUS[D.status] ?? [D.status, 'excluded']; st.textContent = stText; st.className = 'pc-status ' + stCls;
 if (D.hasClip) { $('pcPlayer').src = url(`PreviewClips/Movies/${id}/Clip`) + '#t=8'; $('pcPlayerCaption').textContent = `Current clip · ${D.clipSizeMb ?? '?'} MB`; }
 else { $('pcPlayerCaption').textContent = 'No clip rendered yet. Choose Save & render.'; }

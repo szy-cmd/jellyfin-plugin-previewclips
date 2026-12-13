@@ -651,7 +651,7 @@ function mount(root, D, id) {
     D.creditsStart ? `<span class="pc-chip">Credits at <b>${fmt(D.creditsStart)}</b></span>` : `<span class="pc-chip">Credits <b>unknown</b></span>`,
     `<span class="pc-chip">Source <b>${D.source}</b></span>`,
   ].join('');
-  const STATUS = { Done: ['Clip ready', 'ready'], Planned: ['No clip yet', 'excluded'], Queued: ['Waiting to render', 'outdated'], Rendering: ['Rendering…', 'outdated'], Skipped: ['No clip (skipped)', 'excluded'], Failed: ['Render failed', 'outdated'] };
+  const STATUS = { Done: ['Clip ready', 'ready'], Planned: D.hasClip ? ['Clip out of date', 'outdated'] : ['No clip yet', 'excluded'], Queued: ['Waiting to render', 'outdated'], Rendering: ['Rendering…', 'outdated'], Skipped: ['No clip (skipped)', 'excluded'], Failed: ['Render failed', 'outdated'] };
   const st = $('pcStatus'); const [stText, stCls] = STATUS[D.status] ?? [D.status, 'excluded']; st.textContent = stText; st.className = 'pc-status ' + stCls;
   if (D.hasClip) { $('pcPlayer').src = url(`PreviewClips/Movies/${id}/Clip`) + '#t=8'; $('pcPlayerCaption').textContent = `Current clip · ${D.clipSizeMb ?? '?'} MB`; }
   else { $('pcPlayerCaption').textContent = 'No clip rendered yet. Choose Save & render.'; }
