@@ -42,8 +42,11 @@ if ($LASTEXITCODE) { throw "dotnet publish failed ($LASTEXITCODE)" }
 # Ship only our own assembly (+ pdb). Jellyfin provides everything else.
 $pkg = Join-Path $out 'pkg'
 New-Item -ItemType Directory -Force $pkg | Out-Null
-Copy-Item (Join-Path $out 'Jellyfin.Plugin.PreviewClips.dll') $pkg
-Copy-Item (Join-Path $out 'Jellyfin.Plugin.PreviewClips.pdb') $pkg -ErrorAction SilentlyContinue
+$assemblies = @('Jellyfin.Plugin.PreviewClips.dll', 'Jellyfin.Plugin.PreviewClips.Core.dll')
+foreach ($a in $assemblies) {
+    Copy-Item (Join-Path $out $a) $pkg
+    Copy-Item (Join-Path $out ([IO.Path]::ChangeExtension($a, '.pdb'))) $pkg -ErrorAction SilentlyContinue
+}
 
 # meta.json lets a manual (unzip-into-plugins-folder) install work too.
 $meta = [ordered]@{
@@ -59,7 +62,7 @@ $meta = [ordered]@{
     version     = $Version
     status      = 'Active'
     autoUpdate  = $true
-    assemblies  = @('Jellyfin.Plugin.PreviewClips.dll')
+    assemblies  = $assemblies
 }
 $meta | ConvertTo-Json | Set-Content (Join-Path $pkg 'meta.json') -Encoding utf8
 

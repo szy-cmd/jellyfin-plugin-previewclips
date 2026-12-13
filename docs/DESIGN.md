@@ -253,6 +253,21 @@ Last run, queue, per-movie results and errors with the ffmpeg error tail, disk u
 
 ---
 
+## 8a. Findings from the Phase 1 test (3 movies)
+| Movie | Source | Quick plan | Full analysis (audio) | Render | Clip |
+|---|---|---|---|---|---|
+| Film A | H.264 1080p | 1 s | +65 s | 6–11 s | 3.3–7.3 MB |
+| Film B | HEVC 4K HDR10/DV | 0.6 s | +235 s (lossless audio track) | 26–27 s | 3.8–5.0 MB |
+| Film C | HEVC 4K SDR | 1 s | +55 s | 16 s | 6.3–7.2 MB |
+
+- **Keyframes:** scanning packets reads the whole file (25 GB for Film B, many minutes). Jellyfin's MKV-cue reader failed on that file. Jellyfin already stores keyframes per item, so the plugin uses `IKeyframeManager.GetKeyframeData` and reads no files at all.
+- **Two analysis tiers:**
+  - *Quick* (trickplay + keyframes, about 1 s): used for the instant plan and the editor.
+  - *Full* (adds audio loudness, 1–4 min, cached by file size and mtime): computed by the scheduled task in the background.
+- **HDR tone-mapping** (`tonemapx` bt2390) looks natural on the DV/HDR10 source.
+- **To do:** some WEB sources have black bars baked into the picture (Film C, an IMAX WEB release). Add `cropdetect` on a few frames and crop before scaling.
+- **Editor UX:** the timeline opens zoomed to the spoiler-safe part, because on a full 2-hour timeline a 7.5 s segment is a hairline. Zoom steps go whole film → safe part → 2× / 4× / 8×.
+
 ## 9. Phases
 | Phase | Delivers | Your checkpoint |
 |---|---|---|

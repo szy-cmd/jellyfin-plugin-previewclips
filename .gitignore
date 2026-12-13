@@ -8,3 +8,5 @@ artifacts/
 TestResults/
 # local test output (clips rendered by the CLI tool)
 test-output/
+docs/prototype/data.js
+docs/prototype/media/
