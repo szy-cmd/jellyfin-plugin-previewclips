@@ -21,6 +21,10 @@ function Starts($file, $tag) {
     $base = [IO.Path]::GetFileNameWithoutExtension($file)
     (Get-Content -LiteralPath (Join-Path $out "$base.$tag.plan.json") -Raw | ConvertFrom-Json).Segments | ForEach-Object { [double]$_.Start }
 }
+function Scores($file, $tag) {
+    $base = [IO.Path]::GetFileNameWithoutExtension($file)
+    (Get-Content -LiteralPath (Join-Path $out "$base.$tag.plan.json") -Raw | ConvertFrom-Json).Segments | ForEach-Object { '{0:0.00}' -f [double]$_.Score }
+}
 function Agree($a, $b) { @($a | Where-Object { $x = $_; @($b | Where-Object { [math]::Abs($_ - $x) -lt 30 }).Count -gt 0 }).Count }
 
 $rows = @()
@@ -43,7 +47,7 @@ foreach ($f in $films) {
         $log = & $cli @args 2>&1
         if ($LASTEXITCODE) { $log | Write-Host; throw "$tier failed for $($f.Name)" }
         $t[$tier] = $sw.Elapsed.TotalSeconds
-        $notes += $log | Where-Object { $_ -match 'note:' } | ForEach-Object { ($_ -replace '^\s*note:\s*', '').Trim() }
+        if ($tier -eq 'finalists') { $notes += $log | Where-Object { $_ -match 'note:' } | ForEach-Object { ($_ -replace '^\s*note:\s*', '').Trim() } }
         $log | Where-Object { $_ -match 'finalists:|loudness:|render:' } | Write-Host
         $done++
     }
@@ -53,6 +57,8 @@ foreach ($f in $films) {
         Quick = ($q | ForEach-Object { Fmt $_ }) -join ', '
         Finalists = ($fi | ForEach-Object { Fmt $_ }) -join ', '
         FinalistsTime = '{0:0.0} s' -f $t['finalists']
+        Liveliness = (Scores $f.File 'finalists') -join ', '
+        Clip = "tiers/" + [IO.Path]::GetFileNameWithoutExtension($f.File) + '.finalists-trailer.mp4'
         Notes = ($notes | Sort-Object -Unique) -join ' / '
     }
     if (-not $SkipFull) {
@@ -66,8 +72,14 @@ foreach ($f in $films) {
 
 Write-Progress -Activity 'Tier comparison' -Completed
 $md = @('# Tier comparison', '', "Generated $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Agree = finalist segments within 30 s of a full-analysis segment.", '')
-$md += '| Film | Size | Quick | Finalists (default) | Finalists time | Full (reference) | Full time | Agree | Notes |'
-$md += '|---|---|---|---|---|---|---|---|---|'
-foreach ($r in $rows) { $md += "| $($r.Film) | $($r.Size) | $($r.Quick) | $($r.Finalists) | $($r.FinalistsTime) | $($r.Full) | $($r.FullTime) | $($r.Agree) | $($r.Notes) |" }
+if ($SkipFull) {
+    $md += '| Film | Size | Picked moments | Liveliness (0-1, per moment) | Time (plan + render) | Notes |'
+    $md += '|---|---|---|---|---|---|'
+    foreach ($r in $rows) { $md += "| $($r.Film) | $($r.Size) | $($r.Finalists) | $($r.Liveliness) | $($r.FinalistsTime) | $($r.Notes) |" }
+} else {
+    $md += '| Film | Size | Quick | Finalists (default) | Finalists time | Full (reference) | Full time | Agree | Notes |'
+    $md += '|---|---|---|---|---|---|---|---|---|'
+    foreach ($r in $rows) { $md += "| $($r.Film) | $($r.Size) | $($r.Quick) | $($r.Finalists) | $($r.FinalistsTime) | $($r.Full) | $($r.FullTime) | $($r.Agree) | $($r.Notes) |" }
+}
 $md | Set-Content (Join-Path $repo 'test-output\tier-comparison.md') -Encoding utf8
 $md | Write-Host

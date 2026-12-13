@@ -55,6 +55,7 @@ public static partial class SegmentPlanner
                 }
             }
 
+            z.Notes.Remove("No audio loudness data (quick analysis).");
             z.Notes.Add($"Refined with sound from {all.Count} candidate moments.");
         }
         else
