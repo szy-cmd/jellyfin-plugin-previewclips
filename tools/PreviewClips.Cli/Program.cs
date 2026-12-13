@@ -27,7 +27,8 @@ string jfDir = Opt("--jellyfin", @"C:\Program Files\Jellyfin\Server");
 string outDir = Opt("--out", Path.Combine(Environment.CurrentDirectory, "test-output"));
 Directory.CreateDirectory(outDir);
 string baseName = Path.GetFileNameWithoutExtension(input);
-string tag = Opt("--tag", Flag("--quick") ? "quick" : "full");
+string tag = Opt("--tag", Flag("--quick") ? "quick" : Flag("--finalists") ? "finalists" : "full");
+bool lightTier = Flag("--quick") || Flag("--finalists");
 
 var settings = new ClipSettings
 {
@@ -106,7 +107,7 @@ else
     File.WriteAllText(cachePath, JsonSerializer.Serialize(signals));
 }
 
-if (!Flag("--quick") && signals.LoudnessDb.Length == 0)
+if (!lightTier && signals.LoudnessDb.Length == 0)
 {
     await extractor.ExtractLoudnessAsync(signals, source, CancellationToken.None);
     Log($"loudness: {signals.LoudnessDb.Length} s");
@@ -114,7 +115,7 @@ if (!Flag("--quick") && signals.LoudnessDb.Length == 0)
 }
 
 var planSignals = signals;
-if (Flag("--quick"))
+if (lightTier)
 {
     // Quick tier = ignore audio even if it is cached.
     planSignals = new MovieSignals
@@ -129,7 +130,17 @@ if (Flag("--quick"))
 }
 
 var planWatch = Stopwatch.StartNew();
-var plan = SegmentPlanner.Plan(planSignals, settings, exclusions);
+Dictionary<double, float>? finalistSound = null;
+if (Flag("--finalists"))
+{
+    var windows = SegmentPlanner.CandidateWindows(planSignals, settings, exclusions);
+    var fw = Stopwatch.StartNew();
+    var levels = await extractor.MeasureWindowLoudnessAsync(source, windows, CancellationToken.None);
+    finalistSound = windows.Select((w, i) => (w.Start, levels[i])).ToDictionary(x => x.Start, x => x.Item2);
+    Log($"finalists: sound of {windows.Count} candidate windows in {fw.Elapsed.TotalSeconds:0.0}s");
+}
+
+var plan = SegmentPlanner.Plan(planSignals, settings, exclusions, finalistSound);
 Log($"plan ({planWatch.Elapsed.TotalMilliseconds:0} ms): allowed {Fmt(plan.AllowedRange.Start)}–{Fmt(plan.AllowedRange.End)}, credits={(exclusions.CreditsStart is { } c ? Fmt(c) : "?")}");
 foreach (var s in plan.Segments)
 {
