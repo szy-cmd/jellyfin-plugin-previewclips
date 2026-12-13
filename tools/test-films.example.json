@@ -1,0 +1,15 @@
+{
+  "reference": [
+    {
+      "file": "D:\\Movies\\Some Film (2024)\\Some Film (2024).mkv",
+      "item": "<Jellyfin item id, optional>"
+    }
+  ],
+  "varied": [
+    {
+      "name": "Quiet drama",
+      "file": "D:\\Movies\\Another Film (2007)\\Another Film (2007).mkv",
+      "item": "<Jellyfin item id, optional>"
+    }
+  ]
+}
