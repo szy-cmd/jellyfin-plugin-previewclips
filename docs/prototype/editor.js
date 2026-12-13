@@ -179,6 +179,8 @@ function renderSegments() {
   renderList();
   renderFooter();
   renderHint();
+  renderStage();
+  if (!drag) prefetchAll();
 }
 
 function renderHint() {
@@ -251,16 +253,151 @@ function renderFooter() {
   $('pcDirty').textContent = state.dirty ? '● Unsaved changes' : '';
   $('pcLen').textContent = `${state.clipLength} s`;
   $('pcSeg').textContent = state.segmentCount;
-  document.querySelectorAll('#pcMode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
-  document.querySelector('.pc-page').classList.toggle('pc-excluded', state.mode === 'excluded');
-  $('pcModeHelp').textContent = {
-    auto: 'Segments are picked automatically using the global settings. Changing anything here switches to Custom.',
-    custom: 'This movie keeps its own segments, even when the global settings change.',
-    excluded: 'No preview clip is made, and a clip previously made by this plugin is removed.',
-  }[state.mode];
+  const off = state.mode === 'excluded';
+  $('pcEnabled').checked = !off;
+  document.querySelector('.pc-page').classList.toggle('pc-off', off);
+  $('pcSegHint').textContent = `${state.segmentCount} × ${segLen().toFixed(segLen() % 1 ? 1 : 0)} s each`;
+  const src = $('pcSource');
+  src.className = 'pc-source ' + (off ? 'off' : state.mode);
+  src.innerHTML = off
+    ? '<span class="dot"></span><span>No clip. Any clip this plugin made for this movie will be removed.</span>'
+    : state.mode === 'auto'
+      ? '<span class="dot"></span><span>Moments are picked automatically.</span>'
+      : '<span class="dot"></span><span>You have adjusted the moments by hand.</span><button id="pcBackAuto">Back to automatic</button>';
+  $('pcBackAuto')?.addEventListener('click', backToAuto);
 }
 
 function renderAll() { renderZones(); renderSegments(); }
+
+// ---------------------------------------------------------------- stage (big preview)
+// API: in the plugin these are GET /PreviewClips/Movies/{id}/Frame?t= and /Moment?start=&length=.
+const API = {
+  frame: (t) => `/api/frame?t=${t.toFixed(1)}`,
+  moment: (start, len) => `/api/moment?start=${start.toFixed(1)}&length=${len.toFixed(1)}`,
+};
+let stageKey = '';
+let stageShown = 0;
+
+/** Frame times for the context strip: one before, four inside, one after the segment. */
+function contextTimes(s) {
+  return [
+    { t: s.start - 10, inside: false, label: '−10 s' },
+    { t: s.start + 0.5, inside: true },
+    { t: s.start + s.length * 0.35, inside: true },
+    { t: s.start + s.length * 0.65, inside: true },
+    { t: s.start + s.length - 0.5, inside: true },
+    { t: s.start + s.length + 10, inside: false, label: '+10 s' },
+  ].map((f) => ({ ...f, t: clamp(f.t, 0, D.durationSec - 0.5) }));
+}
+
+function showFrame(t, sharp = true) {
+  stopMoment();
+  applyBg($('pcStageFrame'), t);
+  const img = $('pcStageSharp');
+  if (sharp) {
+    const src = API.frame(t);
+    if (!img.src.endsWith(src)) { img.classList.remove('loaded'); img.src = src; }
+  } else {
+    img.classList.remove('loaded');
+  }
+  $('pcStageTime').textContent = fmt(t);
+  stageShown = t;
+  document.querySelectorAll('#pcContext .cf').forEach((el) => el.classList.toggle('shown', Math.abs(Number(el.dataset.t) - t) < 0.01));
+}
+
+function renderStage(force = false) {
+  const i = state.active, s = state.segments[i];
+  $('pcPrevSeg').disabled = i <= 0;
+  $('pcNextSeg').disabled = i >= state.segments.length - 1;
+  if (!s) { $('pcStageTitle').textContent = ''; $('pcContext').textContent = ''; return; }
+  $('pcStageTitle').textContent = `Segment ${i + 1} of ${state.segments.length} · ${fmt(s.start)} – ${fmt(s.start + s.length)}`;
+  const key = `${i}:${s.start.toFixed(2)}:${s.length}`;
+  if (key === stageKey && !force) return;
+  stageKey = key;
+
+  const frames = contextTimes(s);
+  const ctx = $('pcContext');
+  ctx.textContent = '';
+  frames.forEach((f) => {
+    const el = document.createElement('div');
+    el.className = 'cf ' + (f.inside ? 'in' : 'out');
+    el.dataset.t = f.t;
+    el.title = f.inside ? `${fmt(f.t)}: inside the segment` : `${fmt(f.t)}: ${f.label} (just ${f.t < s.start ? 'before' : 'after'} the segment)`;
+    applyBg(el, f.t);
+    el.innerHTML = `<span>${f.label ?? fmt(f.t)}</span>`;
+    el.addEventListener('mouseenter', () => showFrame(f.t));
+    el.addEventListener('click', () => showFrame(f.t));
+    ctx.appendChild(el);
+  });
+  showFrame(frames[2].t);
+
+  const parts = [`Liveliness <b>${Math.round(windowScore(s.start, s.length) * 100)}</b>`];
+  if (pace) parts.push(`Pace <b>${Math.round(windowScore(s.start, s.length, pace) * 100)}</b>`);
+  if (C.sound) parts.push(`Sound <b>${Math.round(windowScore(s.start, s.length, C.sound) * 100)}</b>`);
+  $('pcStageMeta').innerHTML = `<span>${parts.join(' · ')}</span><span>Hover the frames to look closer · ▶ plays the real footage with sound</span>`;
+}
+
+// Prefetch: prepare sharp frames and the playable preview of every segment in the background,
+// active segment first, so selecting and pressing play feel instant.
+const ready = new Map();            // moment URL -> Promise<blob URL>
+let prefetchTimer;
+function prefetchAll() {
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(() => {
+    const order = [state.active, ...state.segments.keys()].filter((v, i, a) => a.indexOf(v) === i);
+    for (const i of order) {
+      const s = state.segments[i]; if (!s) continue;
+      contextTimes(s).filter((f) => f.inside).forEach((f) => { new Image().src = API.frame(f.t); });
+      const url = API.moment(s.start, s.length);
+      if (!ready.has(url)) {
+        ready.set(url, fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => URL.createObjectURL(b)));
+        ready.get(url).then(() => renderPlayLabel(), () => ready.delete(url));
+      }
+    }
+  }, 350);
+}
+function renderPlayLabel() {
+  const s = state.segments[state.active]; if (!s) return;
+  const p = ready.get(API.moment(s.start, s.length));
+  const label = $('pcPlayMoment').querySelector('em');
+  label.textContent = 'Play this moment';
+  if (p) p.then(() => { label.textContent = 'Play this moment'; $('pcPlayMoment').classList.add('ready'); }, () => {});
+}
+
+function playMoment() {
+  const s = state.segments[state.active]; if (!s) return;
+  const v = $('pcStageVideo'), busy = $('pcStageBusy');
+  const url = API.moment(s.start, s.length);
+  if (!ready.has(url)) prefetchAll();
+  const pending = ready.get(url) ?? fetch(url).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+  let shown = false;
+  const spin = setTimeout(() => { if (!shown) busy.hidden = false; }, 150);   // only show a spinner if it is not instant
+  v.hidden = true;
+  pending.then((blobUrl) => {
+    shown = true; clearTimeout(spin);
+    v.src = blobUrl;
+    v.oncanplay = () => { busy.hidden = true; v.hidden = false; $('pcStage').classList.add('playing'); v.play(); v.oncanplay = null; };
+  }, () => { clearTimeout(spin); busy.hidden = true; toast('Could not prepare a preview of this moment.'); });
+  v.onended = () => stopMoment();
+  v.onerror = () => { busy.hidden = true; toast('Could not prepare a preview of this moment.'); };
+}
+function stopMoment() {
+  const v = $('pcStageVideo');
+  if (!v.src) return;
+  v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true;
+  $('pcStageBusy').hidden = true;
+  $('pcStage').classList.remove('playing');
+}
+
+function setTab(tab) {
+  const seg = tab === 'seg';
+  $('pcTabSeg').setAttribute('aria-selected', String(seg));
+  $('pcTabClip').setAttribute('aria-selected', String(!seg));
+  ['pcStage', 'pcContext', 'pcStageMeta'].forEach((id) => { $(id).hidden = !seg; });
+  $('pcClipPane').hidden = seg;
+  $('pcStageTitle').hidden = !seg;
+  if (seg) $('pcPlayer').pause(); else stopMoment();
+}
 
 // ---------------------------------------------------------------- edits
 function touch(toCustom = true) {
@@ -273,6 +410,7 @@ function touch(toCustom = true) {
 }
 function select(i, scrollIntoView = false) {
   state.active = i;
+  setTab('seg');
   renderSegments();
   const s = state.segments[i];
   if (scrollIntoView && s) scroll.scrollTo({ left: s.start * pxPerSec() - scroll.clientWidth / 2, behavior: 'smooth' });
@@ -316,7 +454,7 @@ $('pcSegLayer').addEventListener('pointerdown', (e) => {
   drag = { i, x0: e.clientX, start0: state.segments[i].start, el, moved: false };
   el.setPointerCapture(e.pointerId);
   el.classList.add('dragging');
-  if (state.active !== i) { state.active = i; document.querySelectorAll('.pc-seg').forEach((n) => n.classList.toggle('active', n === el)); renderList(); renderHint(); }
+  if (state.active !== i) { state.active = i; document.querySelectorAll('.pc-seg').forEach((n) => n.classList.toggle('active', n === el)); renderList(); renderHint(); renderStage(); setTab('seg'); }
 });
 window.addEventListener('pointermove', (e) => {
   if (!drag) return;
@@ -328,6 +466,7 @@ window.addEventListener('pointermove', (e) => {
   drag.el.style.left = xOf(s.start);
   drag.el.classList.toggle('warn', isUnsafe(s));
   showHover(e.clientX, s.start + s.length / 2);
+  showFrame(s.start + s.length * 0.35, false);           // instant trickplay frame while dragging
 });
 window.addEventListener('pointerup', () => {
   if (!drag) return;
@@ -389,14 +528,16 @@ window.addEventListener('keydown', (e) => {
 });
 
 // controls
-document.querySelectorAll('#pcMode button').forEach((b) => b.addEventListener('click', () => {
-  state.mode = b.dataset.mode;
-  if (state.mode === 'auto') {
-    state.clipLength = D.settings.clipLength; state.segmentCount = D.settings.segments; state.spoilerPct = D.settings.spoilerPct;
-    state.segments = structuredClone(D.autoSegments);
-  }
+function backToAuto() {
+  state.mode = 'auto';
+  state.clipLength = D.settings.clipLength; state.segmentCount = D.settings.segments; state.spoilerPct = D.settings.spoilerPct;
+  state.segments = structuredClone(D.autoSegments); state.active = 0;
   touch(false);
-}));
+}
+$('pcEnabled').addEventListener('change', (e) => {
+  if (e.target.checked) { state.mode = state.prevMode ?? 'auto'; } else { state.prevMode = state.mode; state.mode = 'excluded'; }
+  touch(false);
+});
 document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
   const d = Number(b.dataset.d);
   if (b.dataset.step === 'len') state.clipLength = clamp(state.clipLength + d, 10, 120);
@@ -409,7 +550,7 @@ document.querySelectorAll('#pcCurveLegend button').forEach((b) => b.addEventList
   state.curves.has(b.dataset.curve) ? state.curves.delete(b.dataset.curve) : state.curves.add(b.dataset.curve);
   renderScore();
 }));
-$('pcRepick').addEventListener('click', () => { state.segments = autoPick(); state.active = 0; touch(); toast('Segments re-picked. Nothing is rendered until you choose Save & render.'); });
+$('pcRepick').addEventListener('click', () => { state.segments = autoPick(); state.active = 0; touch(); toast('New moments picked. Nothing is rendered until you choose Save & render.'); });
 
 /** Zoom at which the view shows the opening up to just past the spoiler limit. */
 function safeZoom() { return Math.max(1, D.durationSec / (allowedEnd() * 1.08)); }
@@ -423,6 +564,14 @@ $('pcZoomIn').addEventListener('click', () => zoomTo(zoomSteps().find((z) => z >
 $('pcZoomOut').addEventListener('click', () => zoomTo([...zoomSteps()].reverse().find((z) => z < state.zoom - 0.01) ?? 1));
 $('pcSave').addEventListener('click', () => { state.dirty = false; renderFooter(); toast('Saved. The clip will be re-rendered on the next scheduled run.'); });   // API: PUT /Override
 $('pcRender').addEventListener('click', () => { state.dirty = false; renderFooter(); toast('Saved. Rendering…'); });                                             // API: POST /Render
+
+$('pcPrevSeg').addEventListener('click', () => select(state.active - 1, true));
+$('pcNextSeg').addEventListener('click', () => select(state.active + 1, true));
+$('pcPlayMoment').addEventListener('click', playMoment);
+$('pcStageSharp').addEventListener('load', (e) => e.target.classList.add('loaded'));
+$('pcStageSharp').addEventListener('error', (e) => e.target.classList.remove('loaded'));   // keep the trickplay frame
+$('pcTabSeg').addEventListener('click', () => setTab('seg'));
+$('pcTabClip').addEventListener('click', () => setTab('clip'));
 
 let toastTimer;
 function toast(msg) { const t = $('pcToast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500); }
