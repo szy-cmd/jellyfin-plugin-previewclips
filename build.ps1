@@ -66,8 +66,10 @@ $meta = [ordered]@{
     status      = 'Active'
     autoUpdate  = $true
     assemblies  = $assemblies
+    imagePath   = 'logo.png'
 }
-$meta | ConvertTo-Json | Set-Content (Join-Path $pkg 'meta.json') -Encoding utf8
+# No byte-order mark: Jellyfin can't parse meta.json with one and silently replaces it (losing the logo).
+[IO.File]::WriteAllText((Join-Path $pkg 'meta.json'), ($meta | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 
 $zip = Join-Path $dist "preview-clips_$Version.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue

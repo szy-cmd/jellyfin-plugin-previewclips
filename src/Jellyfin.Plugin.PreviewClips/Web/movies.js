@@ -186,13 +186,22 @@ export default function (view) {
     const n = (...s) => movies.filter((m) => s.includes(m.status)).length;
     const planned = n('planned'), skipped = n('skipped'), attention = n('attention', 'failed'), done = n('done'), fresh = n('new');
     const busy = running();
-    $('mlIntro').hidden = busy;
-    $('mlOverall').hidden = !busy;
+    const scanning = analysing();
+    $('mlIntro').hidden = busy || scanning;
+    $('mlOverall').hidden = !(busy || scanning);
     $('mlStart').disabled = busy || analysing() || planned + n('failed') === 0;
     $('mlStart').textContent = busy ? 'Rendering…' : `Start (${planned + n('failed')})`;
     $('mlIntro').innerHTML = !librariesChosen ? 'Choose your libraries in Settings first.'
       : firstBatch ? 'New movies get clips automatically. Movies listed under <b>No clip yet</b> are rendered on the next run, or press <b>Start</b> to do it now.'
       : 'Each movie below already has its liveliest moments picked. Hover a title (or tap it) to see them. Skip any you don’t want, then press <b>Start</b>. Movies you add later get clips automatically.';
+    if (scanning) {
+      // Same coloured bar as rendering, filled by how many movies have been analysed.
+      const total = movies.length, analysed = total - fresh;
+      $('mlOverallFill').style.width = (total ? (analysed / total) * 100 : 0) + '%';
+      $('mlSummaryText').innerHTML = `Picking the liveliest moments &middot; <b>${analysed}</b> of ${total} movies`;
+      $('mlOverallText').textContent = `${planned} ready · ${attention} need attention · a few seconds per movie`;
+      return;
+    }
     if (!busy) {
       const prog = task.progress != null ? ` (${Math.round(task.progress * 4)} %)` : '';
       $('mlSummaryText').innerHTML = !librariesChosen ? 'Preview Clips isn’t covering any library yet.'
