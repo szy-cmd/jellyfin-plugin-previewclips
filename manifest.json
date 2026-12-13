@@ -7,6 +7,15 @@
     "owner": "szy-cmd",
     "category": "Metadata",
     "imageUrl": "https://raw.githubusercontent.com/szy-cmd/jellyfin-plugin-previewclips/main/assets/logo.png",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First beta.\n- Scheduled task \"Make preview clips\": picks spoiler-safe moments from trickplay images, keyframes and sound, then renders a small H.264/AAC `-trailer.mp4` next to each movie. Runs nightly; new movies get clips automatically after the first Start.\n- Settings page: libraries, clip length and moments, spoiler limit, intros/credits, resolution and quality, with a size estimate.\n- Movies page: what is ready, rendering, done, skipped or needs attention, with live progress, Skip and Stop.\n- Per-movie editor: move segments on a trickplay timeline, play moments with sound, change length, switch a movie off, Save & render.\n- Safe file handling: renders to a hidden temp file and moves it into place; only ever deletes clips it made itself.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/szy-cmd/jellyfin-plugin-previewclips/releases/download/v0.1.0.0/preview-clips_0.1.0.0.zip",
+        "checksum": "af3dab757a34fbeac14efdf5897be3fe",
+        "timestamp": "2026-12-13T15:00:30Z"
+      }
+    ]
   }
 ]
