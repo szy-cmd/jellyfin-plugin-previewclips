@@ -48,6 +48,7 @@
                         <div class="selectContainer">
                             <label class="selectLabel" for="ClipAudioLanguage">Audio language</label>
                             <select is="emby-select" id="ClipAudioLanguage">
+                                <option value="orig">Each film's original language (from its metadata)</option>
                                 <option value="">Keep each file's default track</option>
                                 <option value="eng">English</option>
                                 <option value="jpn">Japanese</option>
@@ -66,7 +67,7 @@
                                 <option value="nld">Dutch</option>
                                 <option value="swe">Swedish</option>
                             </select>
-                            <div class="fieldDescription">Used for every clip when the movie has that language; otherwise the file's default track is used.</div>
+                            <div class="fieldDescription">Original language is read from Jellyfin's metadata (the original title's script, else the production country), so a Japanese film gets Japanese audio and an American film gets English. If the file doesn't have it, English is used, then the file's default track.</div>
                         </div>
                     </div>
 

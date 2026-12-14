@@ -88,4 +88,22 @@ public class ClipRendererTests
         Assert.False(Core.SignalExtractor.LanguageMatches("", "eng"));
         Assert.False(Core.SignalExtractor.LanguageMatches("und", "eng"));
     }
+
+    [Theory]
+    [InlineData("AKIRA", "Japan", "jpn")]                                   // Latin title, Japanese production
+    [InlineData("\u5287\u5834\u7248 \u30C1\u30A7\u30F3\u30BD\u30FC\u30DE\u30F3", "Japan", "jpn")]    // kana in the title
+    [InlineData("The Film", "United States|Mexico|Hong Kong", "eng")]     // first known country wins
+    [InlineData("\uAE30\uC0DD\uCDA9", "", "kor")]                          // Hangul
+    [InlineData("Le Film", "France", "fra")]
+    [InlineData("Untitled", "", null)]
+    public void Original_language_comes_from_title_script_then_country(string title, string countries, string? expected)
+        => Assert.Equal(expected, OriginalLanguage.Guess(title, countries.Split('|', StringSplitOptions.RemoveEmptyEntries)));
+
+    [Theory]
+    [InlineData("Same Title", "Same Title", "Germany|United States", "eng")]   // co-production listing Germany first
+    [InlineData("Same Title", "Same Title", "France|United Kingdom", "eng")]
+    [InlineData("L'Original", "The Original", "France", "fra")]               // translated title: country decides
+    [InlineData("AKIRA", "Akira", "Japan", "jpn")]                            // same title, but no English country
+    public void Same_title_and_an_english_country_means_english(string original, string title, string countries, string expected)
+        => Assert.Equal(expected, OriginalLanguage.Guess(original, countries.Split('|'), title));
 }

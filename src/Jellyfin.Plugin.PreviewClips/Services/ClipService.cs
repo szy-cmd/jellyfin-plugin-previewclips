@@ -43,8 +43,21 @@ public sealed class ClipService
 
     private readonly ConcurrentDictionary<Guid, string> _sourceLang = new();
 
-    /// <summary>Language of the audio used in clips (ISO 639-2), "" for each file's default track.</summary>
-    private string ClipAudioLanguage => Config.ClipAudioLanguage ?? string.Empty;
+    /// <summary>
+    /// Wanted audio languages for this movie, best first ("jpn,eng"). Setting "orig" = the film's original language from
+    /// Jellyfin's metadata, then English; a language code = that one; "" = the file's default track.
+    /// </summary>
+    public string AudioPreference(Movie movie)
+    {
+        string set = Config.ClipAudioLanguage ?? string.Empty;
+        if (set != "orig")
+        {
+            return set;
+        }
+
+        var orig = OriginalLanguage.Guess(movie.OriginalTitle, movie.ProductionLocations, movie.Name);
+        return orig is null || orig == "eng" ? "eng" : orig + ",eng";
+    }
 
     public ClipService(
         MovieStore store,
@@ -175,7 +188,7 @@ public sealed class ClipService
     {
         // The audio track wanted now (known once the file was probed this run), else the one the clip was made with.
         string audio = _sources.TryGetValue(movie.Id, out var src) && src.Path == movie.Path
-            && _sourceLang.TryGetValue(movie.Id, out var l) && l == ClipAudioLanguage ? AudioKey(src) : rec.AudioKey ?? string.Empty;
+            && _sourceLang.TryGetValue(movie.Id, out var l) && l == AudioPreference(movie) ? AudioKey(src) : rec.AudioKey ?? string.Empty;
         return rec.ClipFingerprint is not null && rec.ClipFingerprint == Fingerprint(rec, Config.ToClipSettings(), audio) && File.Exists(TrailerPath(movie));
     }
 
@@ -272,7 +285,7 @@ public sealed class ClipService
     /// <summary>ffprobe facts about the source (cached per run).</summary>
     public async Task<SourceInfo> SourceAsync(Movie movie, CancellationToken ct)
     {
-        string lang = ClipAudioLanguage;
+        string lang = AudioPreference(movie);
         if (_sources.TryGetValue(movie.Id, out var s) && s.Path == movie.Path && _sourceLang.TryGetValue(movie.Id, out var l) && l == lang)
         {
             return s;

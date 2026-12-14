@@ -81,8 +81,17 @@ public sealed class SignalExtractor
         int defaultIndex = candidates.Where(a => a.IsDefault).Select(a => a.Index).Cast<int?>().FirstOrDefault()
             ?? candidates.Select(a => a.Index).Cast<int?>().FirstOrDefault()
             ?? -1;
-        int audioIndex = candidates.Where(a => LanguageMatches(a.Lang, preferredAudioLanguage)).Select(a => a.Index).Cast<int?>().FirstOrDefault()
-            ?? defaultIndex;
+        // Wanted languages in order ("jpn,eng"); the first one the file has wins, else its default track.
+        int audioIndex = defaultIndex;
+        foreach (var want in preferredAudioLanguage.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var match = candidates.FindIndex(a => LanguageMatches(a.Lang, want));
+            if (match >= 0)
+            {
+                audioIndex = candidates[match].Index;
+                break;
+            }
+        }
 
         var chapters = new List<Chapter>();
         if (root.TryGetProperty("chapters", out var chs))
@@ -104,6 +113,7 @@ public sealed class SignalExtractor
             IsHdr = hdr,
             AudioStreamIndex = audioIndex,
             AudioIsDefault = audioIndex == defaultIndex,
+            AudioLanguage = audio.FirstOrDefault(a => a.Index == audioIndex).Lang ?? string.Empty,
             Chapters = chapters,
         };
     }

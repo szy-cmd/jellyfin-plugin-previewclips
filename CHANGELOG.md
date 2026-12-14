@@ -4,7 +4,7 @@ Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.
 
 ## 0.2.0.3 (2026-12-14)
 
-- New setting: audio language for all clips (default English), or keep each file's default track. Changing it offers to re-make only the clips whose audio changes.
+- New setting: audio language for clips. The default is each film's original language, worked out from Jellyfin's metadata (the original title's script, else the production countries; same original and English title plus an English-speaking country means English), falling back to English, then the file's default track. You can also pick one language for all clips, or keep each file's default. Changing it re-makes only the clips whose audio changes. The editor shows which audio a clip uses.
 - New: Delete all preview clips (Settings). Removes only files the plugin made and turns automatic clips off until Start is pressed again.
 - Editor: the Sound button shows as unavailable when there is no sound line, and the hint says why.
 

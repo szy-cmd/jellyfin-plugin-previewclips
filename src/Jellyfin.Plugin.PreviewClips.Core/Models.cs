@@ -86,6 +86,9 @@ public sealed record SourceInfo
     /// <summary>True when that track is the file's own default (so no language choice was needed).</summary>
     public bool AudioIsDefault { get; init; } = true;
 
+    /// <summary>Language tag of that track ("jpn"), or empty when the file doesn't say.</summary>
+    public string AudioLanguage { get; init; } = string.Empty;
+
     public List<Chapter> Chapters { get; init; } = [];
 }
 

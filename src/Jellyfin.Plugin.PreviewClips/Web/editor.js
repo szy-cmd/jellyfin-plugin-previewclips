@@ -750,6 +750,7 @@ function mount(root, D, id) {
     `<span class="pc-chip">Trickplay <b>✓</b></span>`,
     D.creditsStart ? `<span class="pc-chip">Credits at <b>${fmt(D.creditsStart)}</b></span>` : `<span class="pc-chip">Credits <b>unknown</b></span>`,
     `<span class="pc-chip">Source <b>${D.source}</b></span>`,
+    D.audio?.track ? `<span class="pc-chip" title="Audio track used in the clip">Audio <b>${(() => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(D.audio.track); } catch { return D.audio.track; } })()}</b></span>` : '',
   ].join('');
   const STATUS = { Done: ['Clip ready', 'ready'], Planned: D.hasClip ? ['Clip out of date', 'outdated'] : ['No clip yet', 'excluded'], Queued: ['Waiting to render', 'outdated'], Rendering: ['Rendering…', 'outdated'], Skipped: ['No clip (skipped)', 'excluded'], Failed: ['Render failed', 'outdated'] };
   const st = $('pcStatus'); const [stText, stCls] = STATUS[D.status] ?? [D.status, 'excluded']; st.textContent = stText; st.className = 'pc-status ' + stCls;
