@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/szy-cmd/jellyfin-plugin-previewclips/main/assets/logo.png",
     "versions": [
       {
+        "version": "0.2.0.2",
+        "changelog": "- Editor previews start much faster: on NVIDIA servers frames are decoded and scaled on the card (about 3 s instead of 10+ s for a 4K HDR moment). Abandoned previews stop at once, and a cancelled preview no longer fails the next try.\n- Save & render switches to the Finished clip tab and shows a progress ring with phase, percentage, time left and the quality being made; the new clip plays when it's done.\n- Click a frame under the editor's picture to start the segment there; the end frames move it 10 s.\n- Black bars at the sides of narrow films are removed too, and DVD rips with non-square pixels keep their shape.\n- Settings, Movies and the editor share the same header, tabs and width.\n- Movies page: thumbnails no longer show as white boxes, and the time left no longer counts time the batch was stopped.\n- Fixed the doubled picture and doubled text in the editor while a preview loads; no picture-in-picture button on the clip player.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/szy-cmd/jellyfin-plugin-previewclips/releases/download/v0.2.0.2/preview-clips_0.2.0.2.zip",
+        "checksum": "415d9163d2a397cb1b61d4d1eb9e1a77",
+        "timestamp": "2026-12-14T06:36:37Z"
+      },
+      {
         "version": "0.2.0.1",
         "changelog": "- Movies page: movies left queued after Stop or a restart show as paused with a Start button, instead of looking stuck on \"Making preview clips\".",
         "targetAbi": "12.2.0.0",
