@@ -35,4 +35,47 @@ public class ClipRendererTests
         Assert.Contains("crop=3840:1600:0:280,scale=", a);
         Assert.DoesNotContain("crop=", Args(new ClipSettings()));
     }
+
+    [Fact]
+    public void Side_bars_are_cropped_using_the_widest_picture()
+    {
+        // 4:3 picture pillarboxed in 1920x1080; one darker sample reads narrower.
+        var samples = new[] { new CropBox(1440, 1080, 240, 0), new CropBox(1400, 1080, 260, 0), new CropBox(1440, 1080, 240, 0) };
+        Assert.Equal(new CropBox(1440, 1080, 240, 0), ClipRenderer.CropFromSamples(1920, 1080, samples, 3));
+    }
+
+    [Fact]
+    public void Top_bars_use_the_tallest_picture_and_full_width_is_kept()
+    {
+        // IMAX-style film: some samples 2.39, one full height. Nothing may be cut.
+        var samples = new[] { new CropBox(3840, 1600, 0, 280), new CropBox(3840, 2076, 0, 42), new CropBox(3830, 1600, 4, 280) };
+        Assert.Equal(new CropBox(3840, 2076, 0, 42), ClipRenderer.CropFromSamples(3840, 2160, samples, 3));
+    }
+
+    [Fact]
+    public void No_crop_without_real_bars_or_enough_samples()
+    {
+        Assert.Null(ClipRenderer.CropFromSamples(1920, 1080, [new CropBox(1916, 1076, 2, 2), new CropBox(1916, 1076, 2, 2), new CropBox(1916, 1076, 2, 2)], 3));
+        Assert.Null(ClipRenderer.CropFromSamples(1920, 1080, [new CropBox(1440, 1080, 240, 0)], 3));
+        Assert.Null(ClipRenderer.CropFromSamples(1920, 1080, [new CropBox(400, 300, 760, 390), new CropBox(400, 300, 760, 390), new CropBox(400, 300, 760, 390)], 3));
+    }
+
+    [Fact]
+    public void Parses_the_last_cropdetect_line_and_ignores_black_frames()
+    {
+        Assert.Equal(new CropBox(1440, 1080, 240, 0), ClipRenderer.ParseCropDetect("x crop=1920:1080:0:0\n y crop=1440:1080:240:0"));
+        Assert.Null(ClipRenderer.ParseCropDetect("crop=-1904:-1072:1912:1080"));
+        Assert.Null(ClipRenderer.ParseCropDetect("nothing"));
+    }
+
+    [Fact]
+    public void Non_square_pixels_are_squared_before_scaling()
+    {
+        var dvd = Uhd with { Width = 720, Height = 480, SampleAspect = 32.0 / 27 };
+        var a = string.Join(' ', ClipRenderer.BuildArguments(dvd, Segs, new ClipSettings(), "out.mp4", "fp"));
+        Assert.Contains("scale=w='trunc(iw*sar/2)*2':h=ih,setsar=1,scale=", a);
+        Assert.DoesNotContain("iw*sar", Args(new ClipSettings()));
+        Assert.Equal(32.0 / 27, Core.SignalExtractor.ParseRatio("32:27"), 6);
+        Assert.Equal(1, Core.SignalExtractor.ParseRatio("0:1"));
+    }
 }

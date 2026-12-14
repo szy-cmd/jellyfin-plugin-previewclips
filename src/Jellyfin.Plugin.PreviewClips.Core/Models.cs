@@ -74,6 +74,9 @@ public sealed record SourceInfo
 
     public int Height { get; init; }
 
+    /// <summary>Pixel shape (sample aspect ratio); 1 for square pixels, e.g. 1.185 for a 16:9 NTSC DVD.</summary>
+    public double SampleAspect { get; init; } = 1;
+
     /// <summary>True for PQ/HLG sources that need tone-mapping to SDR.</summary>
     public bool IsHdr { get; init; }
 

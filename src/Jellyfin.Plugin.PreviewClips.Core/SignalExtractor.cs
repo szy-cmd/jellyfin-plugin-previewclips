@@ -37,6 +37,7 @@ public sealed class SignalExtractor
         double duration = ParseDouble(root.GetProperty("format"), "duration");
 
         int width = 0, height = 0;
+        double sar = 1;
         bool hdr = false;
         var audio = new List<(int Index, string Lang, bool IsDefault, bool IsCommentary)>();
         foreach (var s in root.GetProperty("streams").EnumerateArray())
@@ -51,6 +52,7 @@ public sealed class SignalExtractor
                 height = s.TryGetProperty("height", out var h) ? h.GetInt32() : 0;
                 var transfer = s.TryGetProperty("color_transfer", out var ct2) ? ct2.GetString() : null;
                 hdr = transfer is "smpte2084" or "arib-std-b67";
+                sar = ParseRatio(s.TryGetProperty("sample_aspect_ratio", out var sa) ? sa.GetString() : null);
             }
             else if (type == "audio")
             {
@@ -98,6 +100,7 @@ public sealed class SignalExtractor
             DurationSeconds = duration,
             Width = width,
             Height = height,
+            SampleAspect = sar,
             IsHdr = hdr,
             AudioStreamIndex = audioIndex,
             Chapters = chapters,
@@ -318,6 +321,16 @@ public sealed class SignalExtractor
 
         // Smallest width >= preferred, else the largest available.
         return found.OrderBy(f => f.Item2 >= preferredWidth ? f.Item2 : int.MaxValue - f.Item2).First();
+    }
+
+    /// <summary>Parses "a:b" (ffprobe ratio); 1 when missing, "0:1" or "1:1".</summary>
+    public static double ParseRatio(string? r)
+    {
+        var p = r?.Split(':');
+        return p is { Length: 2 }
+            && double.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var a)
+            && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var b)
+            && a > 0 && b > 0 ? a / b : 1;
     }
 
     public static string Tail(string s, int max = 1500) => s.Length <= max ? s.Trim() : s[^max..].Trim();

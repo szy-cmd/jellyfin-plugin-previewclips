@@ -2,6 +2,16 @@
 
 Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.w` section becomes the release notes and the manifest changelog.
 
+## 0.2.0.2 (2026-12-14)
+
+- Editor previews start much faster: on NVIDIA servers frames are decoded and scaled on the card (about 3 s instead of 10+ s for a 4K HDR moment). Abandoned previews stop at once, and a cancelled preview no longer fails the next try.
+- Save & render switches to the Finished clip tab and shows a progress ring with phase, percentage, time left and the quality being made; the new clip plays when it's done.
+- Click a frame under the editor's picture to start the segment there; the end frames move it 10 s.
+- Black bars at the sides of narrow films are removed too, and DVD rips with non-square pixels keep their shape.
+- Settings, Movies and the editor share the same header, tabs and width.
+- Movies page: thumbnails no longer show as white boxes, and the time left no longer counts time the batch was stopped.
+- Fixed the doubled picture and doubled text in the editor while a preview loads; no picture-in-picture button on the clip player.
+
 ## 0.2.0.1 (2026-12-13)
 - Movies page: movies left queued after Stop or a restart show as paused with a Start button, instead of looking stuck on "Making preview clips".
 

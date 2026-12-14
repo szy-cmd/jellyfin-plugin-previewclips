@@ -293,7 +293,10 @@ public sealed class ClipService
         {
             var segments = rec.Segments.Select(s => new ClipSegment(s.Start, s.Length)).ToList();
             var renderer = new ClipRenderer(_encoder.EncoderPath);
+            RenderProgress.Phase = settings.CropBlackBars ? "Checking black bars" : "Encoding";
             var crop = settings.CropBlackBars ? await renderer.DetectCropAsync(source, segments, ct).ConfigureAwait(false) : null;
+            LastCrop = crop is not null;
+            RenderProgress.Phase = "Encoding";
             if (crop is not null)
             {
                 _log.LogInformation("Removing black bars from {Movie}: {W}x{H} of {SW}x{SH}", movie.Name, crop.Width, crop.Height, source.Width, source.Height);
@@ -311,6 +314,7 @@ public sealed class ClipService
                 DeleteQuietly(temp);
                 await renderer.RenderAsync(source, segments, settings with { VideoEncoder = "libx264" }, temp, fingerprint, ct, progress, crop).ConfigureAwait(false);
             }
+            RenderProgress.Phase = "Finishing";
             File.Move(temp, final, true);
         }
         finally
@@ -410,7 +414,10 @@ public sealed class ClipService
         SignalExtractor.SignalVersion));
 
     /// <summary>NVENC when Jellyfin's transcoding uses it and the user allows it (and it hasn't failed this session).</summary>
-    private bool UseGpu
+    /// <summary>True when the last render removed black bars (shown in the editor's progress line).</summary>
+    public bool LastCrop { get; private set; }
+
+    public bool UseGpu
     {
         get
         {

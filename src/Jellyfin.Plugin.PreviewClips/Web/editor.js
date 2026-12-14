@@ -340,9 +340,9 @@ function mount(root, D, id) {
     const img = $('pcStageSharp');
     if (sharp) {
       const src = API.frame(t);
-      if (!img.src.endsWith(src)) { img.classList.remove('loaded'); img.src = src; }
+      if (!img.src.endsWith(src)) { img.classList.remove('loaded'); $('pcStageFrame').classList.remove('sharp'); img.src = src; }
     } else {
-      img.classList.remove('loaded');
+      img.classList.remove('loaded'); $('pcStageFrame').classList.remove('sharp');
     }
     $('pcStageTime').textContent = fmt(t);
     stageShown = t;
@@ -366,11 +366,21 @@ function mount(root, D, id) {
       const el = document.createElement('div');
       el.className = 'cf ' + (f.inside ? 'in' : 'out');
       el.dataset.t = f.t;
-      el.title = f.inside ? `${fmt(f.t)}: inside the segment` : `${fmt(f.t)}: ${f.label} (just ${f.t < s.start ? 'before' : 'after'} the segment)`;
+      const before = f.t < s.start;
+      el.title = f.inside ? `${fmt(f.t)}: click to start the segment here` : `Click to move the segment 10 s ${before ? 'earlier' : 'later'}`;
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
       applyBg(el, f.t);
-      el.innerHTML = `<span>${f.label ?? fmt(f.t)}</span>`;
+      el.innerHTML = f.inside ? `<span>${fmt(f.t)}</span>` : `<span>${f.label}</span><b class="nudge">${before ? '&#8249;' : '&#8250;'}</b>`;
       el.addEventListener('mouseenter', () => showFrame(f.t));
-      el.addEventListener('click', () => showFrame(f.t));
+      const act = () => {
+        const seg = state.segments[state.active]; if (!seg) return;
+        const start = f.inside ? f.t : seg.start + (before ? -10 : 10);
+        seg.start = clamp(start, 0, D.durationSec - seg.length);
+        touch();
+      };
+      el.addEventListener('click', act);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { act(); e.preventDefault(); } });
       ctx.appendChild(el);
     });
     showFrame(frames[2].t);
@@ -378,59 +388,80 @@ function mount(root, D, id) {
     const parts = [`Liveliness <b>${Math.round(windowScore(s.start, s.length) * 100)}</b>`];
     if (pace) parts.push(`Pace <b>${Math.round(windowScore(s.start, s.length, pace) * 100)}</b>`);
     if (C.sound) parts.push(`Sound <b>${Math.round(windowScore(s.start, s.length, C.sound) * 100)}</b>`);
-    $('pcStageMeta').innerHTML = `<span>${parts.join(' · ')}</span><span>Hover the frames to look closer · ▶ plays the real footage with sound</span>`;
+    $('pcStageMeta').innerHTML = `<span>${parts.join(' · ')}</span><span>Hover a frame to look closer, click it to start the segment there · ‹ › move 10 s · ▶ plays it with sound</span>`;
   }
 
-  // Prefetch: prepare sharp frames and the playable preview of every segment in the background,
-  // active segment first, so selecting and pressing play feel instant.
-  const ready = new Map();            // moment URL -> Promise<blob URL>
+  // Prefetch: only the selected segment's frames and playable preview. A preview that is no longer
+  // needed (marker moved, other segment selected, page left) is aborted, so the server stops encoding it.
+  const ready = new Map();            // moment URL -> { ac, promise<blob URL> }
   let prefetchTimer;
+  function momentUrl() { const s = state.segments[state.active]; return s ? API.moment(s.start, s.length) : null; }
+  function dropMoment(url) {
+    const r = ready.get(url); if (!r) return;
+    r.ac.abort();
+    r.promise.then((b) => URL.revokeObjectURL(b), () => {});
+    ready.delete(url);
+  }
+  function getMoment(url) {
+    if (ready.has(url)) return ready.get(url).promise;
+    const ac = new AbortController();
+    const promise = fetch(url, { signal: ac.signal })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => URL.createObjectURL(b));
+    ready.set(url, { ac, promise });
+    promise.then(() => renderPlayLabel(), () => { if (ready.get(url)?.promise === promise) ready.delete(url); });
+    return promise;
+  }
   function prefetchAll() {
     clearTimeout(prefetchTimer);
     prefetchTimer = setTimeout(() => {
-      const order = [state.active, ...state.segments.keys()].filter((v, i, a) => a.indexOf(v) === i);
-      for (const i of order) {
-        const s = state.segments[i]; if (!s) continue;
-        contextTimes(s).filter((f) => f.inside).forEach((f) => { new Image().src = API.frame(f.t); });
-        const url = API.moment(s.start, s.length);
-        if (!ready.has(url)) {
-          ready.set(url, fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => URL.createObjectURL(b)));
-          ready.get(url).then(() => renderPlayLabel(), () => ready.delete(url));
-        }
-      }
+      const s = state.segments[state.active]; if (!s) return;
+      const keep = momentUrl();
+      [...ready.keys()].forEach((u) => { if (u !== keep) dropMoment(u); });
+      contextTimes(s).filter((f) => f.inside).forEach((f) => { new Image().src = API.frame(f.t); });
+      getMoment(keep);
     }, 350);
   }
   function renderPlayLabel() {
-    const s = state.segments[state.active]; if (!s) return;
-    const p = ready.get(API.moment(s.start, s.length));
+    const url = momentUrl(); if (!url) return;
     const label = $('pcPlayMoment').querySelector('em');
     label.textContent = 'Play this moment';
-    if (p) p.then(() => { label.textContent = 'Play this moment'; $('pcPlayMoment').classList.add('ready'); }, () => {});
+    $('pcPlayMoment').classList.remove('ready');
+    ready.get(url)?.promise.then(() => $('pcPlayMoment').classList.add('ready'), () => {});
   }
 
+  let playToken = 0;
   function playMoment() {
-    const s = state.segments[state.active]; if (!s) return;
-    const v = $('pcStageVideo'), busy = $('pcStageBusy');
-    const url = API.moment(s.start, s.length);
-    if (!ready.has(url)) prefetchAll();
-    const pending = ready.get(url) ?? fetch(url).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    const url = momentUrl(); if (!url) return;
+    const v = $('pcStageVideo'), busy = $('pcStageBusy'), stage = $('pcStage');
+    const token = ++playToken;
     let shown = false;
-    const spin = setTimeout(() => { if (!shown) busy.hidden = false; }, 150);   // only show a spinner if it is not instant
+    const fail = () => {
+      if (token !== playToken) return;
+      clearTimeout(spin); clearTimeout(slow);
+      busy.hidden = true; stage.classList.remove('loading');
+      dropMoment(url);
+      toast('Could not prepare this preview. Press play to try again.');
+    };
+    const spin = setTimeout(() => { if (!shown) { busy.hidden = false; stage.classList.add('loading'); } }, 150);
+    const slow = setTimeout(() => { if (!shown) fail(); }, 30000);
     v.hidden = true;
-    pending.then((blobUrl) => {
-      shown = true; clearTimeout(spin);
+    getMoment(url).then((blobUrl) => {
+      if (token !== playToken) return;
+      shown = true; clearTimeout(spin); clearTimeout(slow);
       v.src = blobUrl;
-      v.oncanplay = () => { busy.hidden = true; v.hidden = false; $('pcStage').classList.add('playing'); v.play(); v.oncanplay = null; };
-    }, () => { clearTimeout(spin); busy.hidden = true; toast('Could not prepare a preview of this moment.'); });
+      v.oncanplay = () => { busy.hidden = true; stage.classList.remove('loading'); v.hidden = false; stage.classList.add('playing'); v.play(); v.oncanplay = null; };
+    }, fail);
     v.onended = () => stopMoment();
-    v.onerror = () => { busy.hidden = true; toast('Could not prepare a preview of this moment.'); };
+    v.onerror = () => { if (v.getAttribute('src')) fail(); };
   }
   function stopMoment() {
+    playToken++;
     const v = $('pcStageVideo');
-    if (!v.src) return;
-    v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true;
     $('pcStageBusy').hidden = true;
-    $('pcStage').classList.remove('playing');
+    $('pcStage').classList.remove('loading', 'playing');
+    if (!v.getAttribute('src')) return;
+    v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true;
   }
 
   function setTab(tab) {
@@ -628,7 +659,8 @@ function mount(root, D, id) {
         toast('Saved. Any clip this plugin made for this movie was removed.');
       } else {
         await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`PreviewClips/Movies/${id}/Render`) });
-        toast('Saved. Rendering has started; the clip appears under Finished clip when it is ready.');
+        setTab('clip');
+        watchRender(true);
       }
     } catch { toast('Something went wrong. See the server log.'); }
   });
@@ -636,10 +668,75 @@ function mount(root, D, id) {
   $('pcPrevSeg').addEventListener('click', () => select(state.active - 1, true));
   $('pcNextSeg').addEventListener('click', () => select(state.active + 1, true));
   $('pcPlayMoment').addEventListener('click', playMoment);
-  $('pcStageSharp').addEventListener('load', (e) => e.target.classList.add('loaded'));
-  $('pcStageSharp').addEventListener('error', (e) => e.target.classList.remove('loaded'));   // keep the trickplay frame
+  // Once the sharp frame is in, drop the stretched trickplay placeholder behind it (no doubled picture).
+  $('pcStageSharp').addEventListener('load', (e) => { e.target.classList.add('loaded'); $('pcStageFrame').classList.add('sharp'); });
+  $('pcStageSharp').addEventListener('error', (e) => { e.target.classList.remove('loaded'); $('pcStageFrame').classList.remove('sharp'); });   // keep the trickplay frame
   $('pcTabSeg').addEventListener('click', () => setTab('seg'));
   $('pcTabClip').addEventListener('click', () => setTab('clip'));
+
+  // ---------------------------------------------------------------- render progress (Finished clip tab)
+  let watchTimer = null, lastTicks = null, encStart = null;
+  const fmtSecs = (x) => (x < 60 ? `${Math.max(1, Math.round(x))} s` : `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, '0')} s`);
+  function setStatusBadge(status) {
+    const [t, c] = STATUS[status] ?? [status, 'excluded'];
+    const b = $('pcStatus'); b.textContent = t; b.className = 'pc-status ' + c;
+  }
+  function showClip(ticks, sizeMb) {
+    const v = $('pcPlayer');
+    v.src = url(`PreviewClips/Movies/${id}/Clip`, { v: ticks ?? Date.now() });
+    D.hasClip = true; D.clipSizeMb = sizeMb ?? D.clipSizeMb;
+    $('pcPlayerCaption').textContent = `Current clip · ${D.clipSizeMb ?? '?'} MB`;
+  }
+  async function watchRender(justStarted = false) {
+    clearTimeout(watchTimer);
+    const box = $('pcRenderBox'), wrap = box.parentElement;
+    let r;
+    try { r = camel(await ApiClient.getJSON(ApiClient.getUrl(`PreviewClips/Movies/${id}/RenderState`))); } catch { watchTimer = setTimeout(watchRender, 3000); return; }
+    if (justStarted) lastTicks = r.renderedTicks ?? null;
+    setStatusBadge(r.status);
+    const active = r.status === 'Queued' || r.status === 'Rendering';
+    if (active) {
+      box.hidden = false; wrap.classList.add('rendering');
+      const st = r.settings;
+      const info = `${st.height}p · ${st.quality} · ${st.gpu ? 'graphics card' : 'CPU'}` + (st.cropped ? ' · black bars removed' : '');
+      if (r.status === 'Queued' || r.progress == null) {
+        box.classList.add('waiting');
+        $('pcRenderPct').textContent = 'Waiting';
+        $('pcRenderPhase').textContent = r.ahead > 0 ? `${r.ahead} other movie${r.ahead === 1 ? ' is' : 's are'} being made first` : 'Starting…';
+        $('pcRenderInfo').textContent = info;
+      } else {
+        box.classList.remove('waiting');
+        const p = Math.min(1, r.progress);
+        $('pcRing').style.strokeDashoffset = String(326.7 * (1 - p));
+        $('pcRenderPct').textContent = `${Math.round(p * 100)} %`;
+        // Time left from the encoding speed only (the black-bar check before it says nothing about it).
+        if (r.phase !== 'Encoding' || !encStart) encStart = r.phase === 'Encoding' ? { t: performance.now(), p } : null;
+        const ran = encStart ? (performance.now() - encStart.t) / 1000 : 0, gained = encStart ? p - encStart.p : 0;
+        const left = gained > 0.04 && ran > 2 ? (ran * (1 - p)) / gained : null;
+        $('pcRenderPhase').textContent = (r.phase ?? 'Encoding') + (r.phase === 'Encoding' && left != null ? ` · about ${fmtSecs(left)} left` : '');
+        $('pcRenderInfo').textContent = info + (r.elapsedSec ? ` · ${fmtSecs(r.elapsedSec)} so far` : '');
+      }
+      watchTimer = setTimeout(watchRender, 1000);
+      return;
+    }
+    box.hidden = true; wrap.classList.remove('rendering');
+    if (r.status === 'Done' && r.renderedTicks && r.renderedTicks !== lastTicks) {
+      lastTicks = r.renderedTicks;
+      showClip(r.renderedTicks, r.clipSizeMb);
+      if (!justStarted) { setTab('clip'); $('pcPlayer').play().catch(() => {}); toast('Your new clip is ready.'); }
+    } else if (r.status === 'Failed') {
+      toast('Rendering failed: ' + (r.error ?? 'see the server log.'));
+    }
+  }
+  // Caption: clip length, and a note when the saved moments don't match the clip any more.
+  $('pcPlayer').addEventListener('loadedmetadata', () => {
+    const dur = $('pcPlayer').duration;
+    if (!isFinite(dur)) return;
+    const want = state.segments.reduce((a, s) => a + s.length, 0);
+    let text = `Current clip · ${Math.round(dur)} s · ${D.clipSizeMb ?? '?'} MB`;
+    if (Math.abs(want - dur) > 1.5 && state.mode !== 'excluded') text += ` · your changes (${Math.round(want)} s) aren't rendered yet`;
+    $('pcPlayerCaption').textContent = text;
+  });
 
   let toastTimer;
   function toast(msg) { const t = $('pcToast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500); }
@@ -656,11 +753,16 @@ function mount(root, D, id) {
   const st = $('pcStatus'); const [stText, stCls] = STATUS[D.status] ?? [D.status, 'excluded']; st.textContent = stText; st.className = 'pc-status ' + stCls;
   if (D.hasClip) { $('pcPlayer').src = url(`PreviewClips/Movies/${id}/Clip`) + '#t=8'; $('pcPlayerCaption').textContent = `Current clip · ${D.clipSizeMb ?? '?'} MB`; }
   else { $('pcPlayerCaption').textContent = 'No clip rendered yet. Choose Save & render.'; }
+  if (D.status === 'Queued' || D.status === 'Rendering') watchRender(true);
   if (D.needsCheck) toast('The movie file changed since you picked these moments by hand. Check they still fit.');
   state.zoom = safeZoom();
   renderScore(); renderStrip(); renderAll();
   const ro = new ResizeObserver(() => { renderStrip(); renderAll(); });
   ro.observe(scroll);
-  $('pcBack').addEventListener('click', () => Dashboard.navigate('configurationpage?name=PreviewClipsMovies'));
-  return () => { ac.abort(); ro.disconnect(); stopMoment(); };
+  $('pcCrumb').textContent = D.title;
+  // Leaving through the tabs with unsaved edits asks first.
+  root.querySelectorAll('[data-leave]').forEach((a) => a.addEventListener('click', (e) => {
+    if (state.dirty && !confirm('Leave without saving your changes?')) e.preventDefault();
+  }));
+  return () => { ac.abort(); ro.disconnect(); clearTimeout(watchTimer); stopMoment(); clearTimeout(prefetchTimer); [...ready.keys()].forEach(dropMoment); };
 }

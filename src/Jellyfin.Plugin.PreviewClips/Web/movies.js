@@ -10,14 +10,52 @@ function url(path, params = {}) {
   return ApiClient.getUrl(path, { ...params, ApiKey: ApiClient.accessToken() });
 }
 
-/** Trickplay frame at time t as a CSS background (sheets are always padded to a full grid). */
+/**
+ * Trickplay frame at time t. Jellyfin's sheets are huge (3200 px wide, 100 frames); drawing dozens of them as CSS
+ * backgrounds made some browsers paint white boxes. So each frame is cut out once into a small JPEG and that is shown.
+ * Returns attributes for an element; hydrateThumbs() fills it in.
+ */
+const thumbCache = new Map();      // key -> data URL
+const sheetLoads = new Map();      // sheet URL -> Promise<HTMLImageElement> (dropped once used)
 function tileStyle(m, t) {
   const th = m.thumb;
   if (!th) return '';
   const idx = Math.max(0, Math.floor(t / th.interval));
   const per = th.tilesX * th.tilesY, sheet = Math.floor(idx / per), within = idx % per;
   const col = within % th.tilesX, row = Math.floor(within / th.tilesX);
-  return `background-image:url("${url(`PreviewClips/Movies/${m.id}/Tile/${sheet}`)}");background-size:${th.tilesX * 100}% ${th.tilesY * 100}%;background-position:${(col / (th.tilesX - 1)) * 100}% ${(row / (th.tilesY - 1)) * 100}%`;
+  const key = `${m.id}|${sheet}|${col}|${row}|${th.tilesX}|${th.tilesY}`;
+  const hit = thumbCache.get(key);
+  return `" data-tt="${key}" style="${hit ? `background-image:url(${hit});background-size:cover;background-position:center` : ''}`;
+}
+async function hydrateThumbs(rootEl) {
+  const els = [...rootEl.querySelectorAll('[data-tt]')];
+  if (rootEl.dataset?.tt) els.push(rootEl);
+  for (const el of els) {
+    const key = el.dataset.tt;
+    if (thumbCache.has(key)) { setThumb(el, key); continue; }
+    const [id, sheet, col, row, tx, ty] = key.split('|');
+    const src = url(`PreviewClips/Movies/${id}/Tile/${sheet}`);
+    if (!sheetLoads.has(src)) {
+      const img = new Image();
+      sheetLoads.set(src, img.decode ? (img.src = src, img.decode().then(() => img)) : new Promise((ok, no) => { img.onload = () => ok(img); img.onerror = no; img.src = src; }));
+      setTimeout(() => sheetLoads.delete(src), 4000);   // let the big sheet be freed
+    }
+    sheetLoads.get(src).then((img) => {
+      if (!thumbCache.has(key)) {
+        const tw = img.naturalWidth / tx, tH = img.naturalHeight / ty;
+        const c = document.createElement('canvas');
+        c.width = 192; c.height = Math.round(192 * tH / tw);
+        c.getContext('2d').drawImage(img, col * tw, row * tH, tw, tH, 0, 0, c.width, c.height);
+        thumbCache.set(key, c.toDataURL('image/jpeg', 0.82));
+      }
+      if (el.dataset.tt === key) setThumb(el, key);
+    }, () => {});
+  }
+}
+function setThumb(el, key) {
+  el.style.backgroundImage = `url(${thumbCache.get(key)})`;
+  el.style.backgroundSize = 'cover';
+  el.style.backgroundPosition = 'center';
 }
 
 function camel(v) {
@@ -113,7 +151,7 @@ export default function (view) {
     if (el.dataset.key !== key) {
       el.dataset.key = key;
       el.classList.toggle('working', m.status === 'working');
-      const thumbs = m.thumb ? m.segments.map((s) => `<div class="th" style='${tileStyle(m, s.start + s.length / 2)}'></div>`).join('') : '';
+      const thumbs = m.thumb ? m.segments.map((s) => `<div class="th${tileStyle(m, s.start + s.length / 2)}"></div>`).join('') : '';
       const sub = m.status === 'attention' || m.status === 'failed' ? esc(m.reason)
         : m.status === 'new' ? 'Picking moments…'
         : m.status === 'done' ? `Clip ready &middot; ${m.segments.length} moments &middot; ${m.clipSizeMb ?? '?'} MB${m.custom ? ' &middot; picked by hand' : ''}`
@@ -133,6 +171,7 @@ export default function (view) {
         <div class="ml-thumbs">${thumbs}</div>
         <div class="ml-row-actions">${actions}</div>
         ${m.status === 'working' ? '<div class="ml-progress"><span></span></div>' : ''}`;
+      hydrateThumbs(el);
       el.querySelector('[data-act="skip"]')?.addEventListener('click', () => setSkip(m.id, true));
       el.querySelector('[data-act="unskip"]')?.addEventListener('click', () => setSkip(m.id, false));
     }
@@ -207,6 +246,7 @@ export default function (view) {
       return;
     }
     if (!busy) {
+      batch = null;   // a stopped batch must not count its pause as render time
       const prog = task.progress != null ? ` (${Math.min(100, Math.round(task.progress * 4))} %)` : '';
       $('mlSummaryText').innerHTML = !librariesChosen ? 'Preview Clips isn’t covering any library yet.'
         : analysing() ? `Picking moments…${prog} &middot; <b>${planned}</b> ready so far` + (fresh ? ` &middot; ${fresh} to go` : '')
@@ -285,9 +325,10 @@ export default function (view) {
     $('mlCardReason').hidden = !problem;
     $('mlCardReason').textContent = m.reason || '';
     $('mlCardSegs').innerHTML = (m.thumb ? m.segments : []).map((s, i) => `<div class="ml-seg">
-        <div class="ml-seg-img" data-i="${i}" style='${tileStyle(m, s.start)}'></div>
+        <div class="ml-seg-img${tileStyle(m, s.start)}" data-i="${i}"></div>
         <div class="ml-seg-label"><span>Moment ${i + 1}</span><span>${fmt(s.start)}</span></div>
         <div class="ml-meter" title="Liveliness"><span style="width:${Math.round((s.score || 0) * 100)}%"></span></div></div>`).join('');
+    hydrateThumbs($('mlCardSegs'));
     const skip = $('mlCardSkip');
     skip.hidden = !(m.status === 'planned' || m.status === 'skipped');
     skip.textContent = m.status === 'skipped' ? 'Undo skip' : 'Skip this movie';
@@ -311,7 +352,8 @@ export default function (view) {
       k = (k + 1) % 3;
       card.querySelectorAll('.ml-seg-img').forEach((img) => {
         const s = m.segments[+img.dataset.i];
-        img.setAttribute('style', tileStyle(m, s.start + [0, s.length / 2, s.length - 0.5][k]));
+        const key = /data-tt="([^"]+)"/.exec(tileStyle(m, s.start + [0, s.length / 2, s.length - 0.5][k]))?.[1];
+        if (key) { img.dataset.tt = key; hydrateThumbs(img); }
       });
     }, 600);
   }

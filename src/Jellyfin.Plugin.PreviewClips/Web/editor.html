@@ -8,8 +8,15 @@
 <div class="pc-empty" id="pcEmpty" hidden></div>
 <div class="pc-page">
 
+  <header class="pc-brandbar">
+    <h1>Preview Clips</h1>
+    <nav class="pc-tabs" aria-label="Plugin sections">
+      <a is="emby-linkbutton" class="pc-tab" href="#/configurationpage?name=PreviewClips" data-leave>Settings</a>
+      <a is="emby-linkbutton" class="pc-tab parent" href="#/configurationpage?name=PreviewClipsMovies" data-leave>Movies</a>
+      <span class="pc-crumb" aria-current="page">&#8250; <span id="pcCrumb">Edit</span></span>
+    </nav>
+  </header>
   <header class="pc-header">
-    <button class="pc-icon-btn" id="pcBack" title="Back to Movies" aria-label="Back">&#8592;</button>
     <div class="pc-title-block">
       <h1 id="pcTitle">Movie</h1>
       <div class="pc-chips" id="pcChips"></div>
@@ -45,7 +52,17 @@
       <div class="pc-stage-meta" id="pcStageMeta"></div>
 
       <div class="pc-clip-pane" id="pcClipPane" hidden>
-        <video id="pcPlayer" controls preload="metadata"></video>
+        <div class="pc-player-wrap">
+          <video id="pcPlayer" controls preload="metadata" disablepictureinpicture controlslist="nopictureinpicture"></video>
+          <div class="pc-render" id="pcRenderBox" hidden>
+            <svg viewBox="0 0 120 120" class="pc-ring" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"></circle><circle cx="60" cy="60" r="52" class="fg" id="pcRing"></circle></svg>
+            <div class="pc-render-text">
+              <b id="pcRenderPct">Waiting</b>
+              <span id="pcRenderPhase">Making your clip, please wait…</span>
+              <small id="pcRenderInfo"></small>
+            </div>
+          </div>
+        </div>
         <div class="pc-player-caption" id="pcPlayerCaption">Current clip</div>
       </div>
     </div>
@@ -153,14 +170,20 @@
 .pcx h1, .pcx h2 { margin: 0; font-weight: 500; }
 .pcx h1 { font-size: 1.5rem; }
 .pcx h2 { font-size: 1.05rem; }
-.pcx .pc-page { max-width: 1400px; margin: 0 auto; padding: 20px 24px 96px; display: grid; gap: 16px; }
+.pcx .pc-page { max-width: 1240px; margin: 0 auto; padding: 20px 24px 96px; display: grid; gap: 16px; }
 .pcx .pc-header { display: flex; align-items: center; gap: 14px; }
+.pcx .pc-brandbar { display: flex; align-items: center; gap: 24px; min-height: 42px; flex-wrap: wrap; }
+.pcx .pc-tabs { display: flex; gap: 4px; align-items: center; }
+.pcx .pc-tab { color: var(--muted); text-decoration: none; padding: 6px 14px; border-radius: 999px; }
+.pcx .pc-tab.parent { background: var(--accent-soft); color: var(--accent); }
+.pcx .pc-crumb { color: var(--muted); padding: 6px 4px; }
+.pcx .pc-header h1 { font-size: 1.25rem; }
 .pcx .pc-title-block { flex: 1; min-width: 0; }
 .pcx .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pcx .pc-chip { background: var(--card-2); color: var(--muted); border-radius: 999px; padding: 2px 10px; font-size: .8rem; }
 .pcx .pc-chip b { color: var(--text); font-weight: 500; }
 .pcx .pc-status { padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 500; }
-.pcx .pc-status.ready { background: rgba(82,181,75,.15); color: var(--ok); }
+.pcx .pc-status.ready { background: rgba(82,181,75,.22); color: #8fe388; }
 .pcx .pc-status.outdated { background: rgba(255,176,46,.15); color: var(--warn); }
 .pcx .pc-status.excluded { background: var(--card-2); color: var(--muted); }
 .pcx .pc-icon-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; }
@@ -288,6 +311,8 @@
 .pcx .pc-stage-frame { position: absolute; inset: 0; background-repeat: no-repeat; }
 .pcx .pc-stage-frame img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .25s; display: block; }
 .pcx .pc-stage-frame img.loaded { opacity: 1; }
+.pcx .pc-stage-frame.sharp { background-image: none !important; background-color: #000; }
+.pcx .pc-stage.loading .pc-stage-play, .pcx .pc-stage.loading .pc-stage-time { display: none; }
 .pcx .pc-stage video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
 .pcx .pc-stage-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font-size: 2rem; cursor: pointer; opacity: 0; transition: opacity .15s; }
 .pcx .pc-stage:hover .pc-stage-nav { opacity: 1; }
@@ -306,7 +331,9 @@ to { transform: rotate(360deg); }
 .pcx .pc-stage.playing .pc-stage-play, .pcx .pc-stage.playing .pc-stage-time { display: none; }
 .pcx .pc-context { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 8px 10px 0; }
 .pcx .pc-context .cf { position: relative; aspect-ratio: 16 / 9; background-repeat: no-repeat; background-color: #000; border-radius: 3px; cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; }
-.pcx .pc-context .cf.out { opacity: .4; }
+.pcx .pc-context .cf.out { opacity: .55; }
+.pcx .pc-context .cf.out:hover, .pcx .pc-context .cf:focus-visible { opacity: 1; outline-color: var(--accent); }
+.pcx .pc-context .cf .nudge { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2rem; color: #fff; text-shadow: 0 0 6px #000; font-weight: 400; }
 .pcx .pc-context .cf.in { outline-color: rgba(0,164,220,.5); }
 .pcx .pc-context .cf.shown { outline-color: #fff; }
 .pcx .pc-context .cf span { position: absolute; left: 4px; bottom: 3px; font-size: .7rem; background: rgba(0,0,0,.6); padding: 0 4px; border-radius: 2px; font-variant-numeric: tabular-nums; }
@@ -314,6 +341,18 @@ to { transform: rotate(360deg); }
 .pcx .pc-stage-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px 12px; color: var(--muted); font-size: .85rem; }
 .pcx .pc-stage-meta b { color: var(--text); font-weight: 500; }
 .pcx .pc-clip-pane video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; }
+.pcx .pc-player-wrap { position: relative; }
+.pcx .pc-render { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 22px; background: rgba(0,0,0,.72); }
+.pcx .pc-player-wrap.rendering video { filter: brightness(.45); pointer-events: none; }
+.pcx .pc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
+.pcx .pc-ring circle { fill: none; stroke-width: 8; }
+.pcx .pc-ring .bg { stroke: rgba(255,255,255,.12); }
+.pcx .pc-ring .fg { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 326.7; stroke-dashoffset: 326.7; transition: stroke-dashoffset .6s; }
+.pcx .pc-render.waiting .pc-ring { animation: pcspin 1.4s linear infinite; }
+.pcx .pc-render.waiting .pc-ring .fg { stroke-dashoffset: 245; }
+.pcx .pc-render-text { display: grid; gap: 4px; max-width: 320px; }
+.pcx .pc-render-text b { font-size: 2rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pcx .pc-render-text small { color: var(--muted); }
 .pcx .pc-controls-card h2 { font-size: 1rem; }
 .pcx .pc-switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .pcx .pc-switch input { position: absolute; opacity: 0; pointer-events: none; }

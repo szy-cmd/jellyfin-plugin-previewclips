@@ -37,7 +37,9 @@ public sealed class ClipRenderer
         // Fit inside a 16:9 box of the chosen height; never upscale.
         int boxH = Math.Min(settings.OutputHeight, source.Height > 0 ? source.Height : settings.OutputHeight);
         int boxW = (int)Math.Round(boxH * 16 / 9.0 / 2) * 2;
-        string scale = (crop is null ? string.Empty : $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y},")
+        // Non-square pixels (DVD rips): crop in source pixels, then stretch to square pixels before fitting the box.
+        string square = Math.Abs(source.SampleAspect - 1) > 0.01 ? "scale=w='trunc(iw*sar/2)*2':h=ih,setsar=1," : string.Empty;
+        string scale = (crop is null ? string.Empty : $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y},") + square
             + $"scale=w='min({boxW},iw)':h='min({boxH},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
         string tonemap = source.IsHdr
             ? "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,"
@@ -142,10 +144,9 @@ public sealed class ClipRenderer
     }
 
     /// <summary>
-    /// Finds letterbox bars (top and bottom) by sampling the picture at the chosen moments. Returns null when there
-    /// are none worth removing. Uses the tallest picture seen, so neither a dark scene nor a film that switches aspect
-    /// ratio (IMAX scenes) can make it cut into the image. Side bars are kept: a narrow film cropped to its own shape
-    /// would be zoomed to fill by players such as the Media Bar, cutting off the top and bottom.
+    /// Finds black bars (top/bottom and left/right) by sampling the picture at the chosen moments. Returns null when
+    /// there are none worth removing. Uses the largest picture seen in each direction, so neither a dark scene nor a
+    /// film that switches aspect ratio (IMAX scenes) can make it cut into the image.
     /// </summary>
     public async Task<CropBox?> DetectCropAsync(SourceInfo source, IReadOnlyList<ClipSegment> segments, CancellationToken ct)
     {
@@ -155,7 +156,7 @@ public sealed class ClipRenderer
         }
 
         var inv = CultureInfo.InvariantCulture;
-        int top = int.MaxValue, bottom = 0, samples = 0;
+        var samples = new List<CropBox>();
         foreach (var seg in segments)
         {
             foreach (double at in new[] { seg.Start + (seg.Length * 0.1), seg.Start + (seg.Length * 0.5), seg.Start + (seg.Length * 0.85) })
@@ -167,36 +168,58 @@ public sealed class ClipRenderer
                     "-an", "-sn", "-dn", "-vf", "cropdetect=limit=0.1:round=2:reset=0", "-f", "null", "-",
                 };
                 var r = await ProcessRunner.RunAsync(_ffmpeg, args, ct).ConfigureAwait(false);
-                var m = System.Text.RegularExpressions.Regex.Matches(r.StdErr, @"crop=(\d+):(\d+):(\d+):(\d+)");
-                if (m.Count == 0)
+                if (ParseCropDetect(r.StdErr) is { } box)
                 {
-                    continue;
+                    samples.Add(box);
                 }
-
-                var g = m[^1].Groups;
-                int w = int.Parse(g[1].Value, inv), h = int.Parse(g[2].Value, inv), y = int.Parse(g[4].Value, inv);
-                if (w <= 0 || h <= 0)
-                {
-                    continue; // an all-black frame says nothing
-                }
-
-                top = Math.Min(top, y);
-                bottom = Math.Max(bottom, y + h);
-                samples++;
             }
         }
 
-        if (samples < Math.Min(3, segments.Count * 3))
+        return CropFromSamples(source.Width, source.Height, samples, Math.Min(3, segments.Count * 3));
+    }
+
+    /// <summary>The last "crop=w:h:x:y" cropdetect printed, or null (none, or an all-black frame).</summary>
+    public static CropBox? ParseCropDetect(string stderr)
+    {
+        var m = System.Text.RegularExpressions.Regex.Matches(stderr, @"crop=(\d+):(\d+):(\d+):(\d+)");
+        if (m.Count == 0)
         {
             return null;
         }
 
-        int ch = (bottom - top) / 2 * 2;
+        var g = m[^1].Groups;
+        var inv = CultureInfo.InvariantCulture;
+        var box = new CropBox(int.Parse(g[1].Value, inv), int.Parse(g[2].Value, inv), int.Parse(g[3].Value, inv), int.Parse(g[4].Value, inv));
+        return box.Width > 0 && box.Height > 0 ? box : null;
+    }
 
-        // Only bother for real bars (>= 2 % of the height), and never keep less than 40 % of it.
-        bool bars = ch <= source.Height * 0.98;
-        bool sane = ch >= source.Height * 0.4;
-        return bars && sane ? new CropBox(source.Width / 2 * 2, ch, 0, top) : null;
+    /// <summary>
+    /// Combines per-frame detections into one crop: the union of all pictures (widest and tallest seen). Each axis is
+    /// only cropped for real bars (at least 2 %), and never below 40 % of the source.
+    /// </summary>
+    public static CropBox? CropFromSamples(int width, int height, IReadOnlyList<CropBox> samples, int minSamples)
+    {
+        if (samples.Count < Math.Max(1, minSamples))
+        {
+            return null;
+        }
+
+        int top = samples.Min(b => b.Y), bottom = samples.Max(b => b.Y + b.Height);
+        int left = samples.Min(b => b.X), right = samples.Max(b => b.X + b.Width);
+        int ch = (bottom - top) / 2 * 2, cw = (right - left) / 2 * 2;
+
+        bool cropV = ch <= height * 0.98 && ch >= height * 0.4;
+        bool cropH = cw <= width * 0.98 && cw >= width * 0.4;
+        if (!cropV && !cropH)
+        {
+            return null;
+        }
+
+        return new CropBox(
+            cropH ? cw : width / 2 * 2,
+            cropV ? ch : height / 2 * 2,
+            cropH ? left / 2 * 2 : 0,
+            cropV ? top : 0);
     }
 
     private static void TryDelete(string path)

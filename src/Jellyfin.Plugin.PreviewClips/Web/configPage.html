@@ -11,7 +11,7 @@
         <div data-role="content">
             <div class="content-primary pcs">
                 <div class="pcs-head">
-                    <h2 class="sectionTitle">Preview Clips</h2>
+                    <h1 class="pcs-title">Preview Clips</h1>
                     <nav class="pcs-tabs" aria-label="Plugin sections">
                         <span class="pcs-tab" aria-current="page">Settings</span>
                         <a is="emby-linkbutton" class="pcs-tab" href="#/configurationpage?name=PreviewClipsMovies">Movies</a>
@@ -138,10 +138,12 @@
             </div>
         </div>
         <style>
-            .pcs-head { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+            .pcs { max-width: 1268px; margin: 0 auto; padding: 7px 38px 60px !important; box-sizing: border-box; }
+            .pcs-head { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; min-height: 42px; margin-bottom: 12px; }
+            .pcs-title { margin: 0; font-size: 1.5rem; font-weight: 500; }
             .pcs-tabs { display: flex; gap: 4px; }
-            .pcs-tab { padding: 6px 14px; border-radius: 999px; color: inherit; opacity: .7; text-decoration: none; }
-            .pcs-tab[aria-current="page"] { opacity: 1; background: rgba(0, 164, 220, .18); color: #00a4dc; }
+            .pcs-tab { padding: 6px 14px; border-radius: 999px; color: #9a9a9a; text-decoration: none; font-weight: 400; }
+            .pcs-tab[aria-current="page"] { background: rgba(0, 164, 220, .18); color: #00a4dc; }
             .pcs-libs { display: grid; gap: 2px; margin-bottom: .5em; }
             .pcs-advanced summary { cursor: pointer; }
             .pcs-actions { margin-top: 2em; }

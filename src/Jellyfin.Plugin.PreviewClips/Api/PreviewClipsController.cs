@@ -323,6 +323,35 @@ public sealed class PreviewClipsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Where this movie's render stands, for the editor's progress view.</summary>
+    [HttpGet("Movies/{id}/RenderState")]
+    public ActionResult<object> RenderState([FromRoute] Guid id)
+    {
+        if (_store.Get(id) is not { } rec)
+        {
+            return NotFound();
+        }
+
+        var config = Plugin.Instance!.Configuration;
+        var cur = RenderProgress.Current;
+        bool mine = cur?.Id == id;
+        int ahead = rec.Status == ClipStatus.Queued ? _store.All.Count(r => r.Id != id && r.Status is ClipStatus.Queued or ClipStatus.Rendering) : 0;
+        double? elapsed = mine && RenderProgress.StartedUtc is { } t0 ? (DateTime.UtcNow - t0).TotalSeconds : null;
+        return Ok(new
+        {
+            Status = rec.Status.ToString(),
+            Progress = mine ? cur!.Value.Fraction : (double?)null,
+            Phase = mine ? RenderProgress.Phase : null,
+            ElapsedSec = elapsed,
+            Ahead = ahead,
+            Task = TaskState(),
+            rec.Error,
+            rec.ClipSizeMb,
+            RenderedTicks = rec.RenderedUtc?.Ticks,
+            Settings = new { Height = config.OutputHeight, Quality = config.Quality.ToString(), Gpu = _clips.UseGpu, Crop = config.CropBlackBars, Cropped = mine && _clips.LastCrop },
+        });
+    }
+
     /// <summary>Deletes this movie's clip (only if the plugin made it).</summary>
     [HttpDelete("Movies/{id}/Clip")]
     public async Task<ActionResult> DeleteClip([FromRoute] Guid id, CancellationToken ct)
