@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/szy-cmd/jellyfin-plugin-previewclips/main/assets/logo.png",
     "versions": [
       {
+        "version": "0.2.0.3",
+        "changelog": "- New setting: audio language for clips. The default is each film's original language, worked out from Jellyfin's metadata (the original title's script, else the production countries; same original and English title plus an English-speaking country means English), falling back to English, then the file's default track. You can also pick one language for all clips, or keep each file's default. Changing it re-makes only the clips whose audio changes. The editor shows which audio a clip uses.\n- New: Delete all preview clips (Settings). Removes only files the plugin made and turns automatic clips off until Start is pressed again.\n- Editor: the Sound button shows as unavailable when there is no sound line, and the hint says why.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/szy-cmd/jellyfin-plugin-previewclips/releases/download/v0.2.0.3/preview-clips_0.2.0.3.zip",
+        "checksum": "82376d86305e10913a1f51cb0a7289c7",
+        "timestamp": "2026-12-14T06:54:51Z"
+      },
+      {
         "version": "0.2.0.2",
         "changelog": "- Editor previews start much faster: on NVIDIA servers frames are decoded and scaled on the card (about 3 s instead of 10+ s for a 4K HDR moment). Abandoned previews stop at once, and a cancelled preview no longer fails the next try.\n- Save & render switches to the Finished clip tab and shows a progress ring with phase, percentage, time left and the quality being made; the new clip plays when it's done.\n- Click a frame under the editor's picture to start the segment there; the end frames move it 10 s.\n- Black bars at the sides of narrow films are removed too, and DVD rips with non-square pixels keep their shape.\n- Settings, Movies and the editor share the same header, tabs and width.\n- Movies page: thumbnails no longer show as white boxes, and the time left no longer counts time the batch was stopped.\n- Fixed the doubled picture and doubled text in the editor while a preview loads; no picture-in-picture button on the clip player.",
         "targetAbi": "12.2.0.0",
