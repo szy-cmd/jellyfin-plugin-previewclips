@@ -169,9 +169,11 @@ function mount(root, D, id) {
     root.querySelectorAll('#pcCurveLegend button').forEach((b) => {
       const has = b.dataset.curve === 'pace' ? !!pace : !!C.sound;
       b.disabled = !has;
-      b.title = has ? '' : 'Sound is only measured for the candidate moments, so there is no sound curve for the whole film.';
+      b.title = has ? '' : b.dataset.curve === 'sound' ? 'Sound is only measured at the candidate moments, so there is no sound line for the whole film.' : 'Not available for this film.';
       b.setAttribute('aria-pressed', String(state.curves.has(b.dataset.curve)));
     });
+    $('pcCurveHelp').textContent = 'Higher = busier. Pace = scene cuts + motion.' + (pace ? ' Tap Pace' + (C.sound ? ' or Sound to see them' : ' to see it') + ' separately.' : '')
+      + (C.sound ? '' : ' Sound is only measured at the picked moments.');
   }
 
   function renderRuler() {

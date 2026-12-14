@@ -268,12 +268,26 @@ public sealed class PreviewClipsController : ControllerBase
     /// otherwise queues them and starts rendering. The old clip keeps playing until its replacement is ready.
     /// </summary>
     [HttpPost("Remake")]
-    public ActionResult Remake([FromQuery] bool dryRun = false)
+    public async Task<ActionResult> Remake([FromQuery] bool dryRun = false, CancellationToken ct = default)
     {
         int count = 0;
         foreach (var movie in _library.CoveredMovies())
         {
-            if (_store.Get(movie.Id) is not { } rec || rec.ClipPath is null || rec.Status is not (ClipStatus.Done or ClipStatus.Planned) || _clips.ClipIsCurrent(movie, rec))
+            if (_store.Get(movie.Id) is not { } rec || rec.ClipPath is null || rec.Status is not (ClipStatus.Done or ClipStatus.Planned))
+            {
+                continue;
+            }
+
+            // Probe (cached) so a changed audio language counts too.
+            try
+            {
+                await _clips.SourceAsync(movie, ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            if (_clips.ClipIsCurrent(movie, rec))
             {
                 continue;
             }
@@ -350,6 +364,42 @@ public sealed class PreviewClipsController : ControllerBase
             RenderedTicks = rec.RenderedUtc?.Ticks,
             Settings = new { Height = config.OutputHeight, Quality = config.Quality.ToString(), Gpu = _clips.UseGpu, Crop = config.CropBlackBars, Cropped = mine && _clips.LastCrop },
         });
+    }
+
+    /// <summary>
+    /// Deletes every clip this plugin made (only files carrying its tag). With <paramref name="dryRun"/> only counts them.
+    /// Automatic clips stay off until Start is pressed again, so nothing is re-made behind the user's back.
+    /// </summary>
+    [HttpPost("DeleteAll")]
+    public async Task<ActionResult<object>> DeleteAll([FromQuery] bool dryRun = false, CancellationToken ct = default)
+    {
+        var withClip = _store.All.Where(r => r.ClipPath is not null).ToList();
+        if (dryRun)
+        {
+            return Ok(new { Count = withClip.Count, SizeMb = Math.Round(withClip.Sum(r => r.ClipSizeMb ?? 0)) });
+        }
+
+        _tasks.CancelIfRunning<MakePreviewClipsTask>();
+        var config = Plugin.Instance!.Configuration;
+        config.FirstBatchStarted = false;
+        Plugin.Instance.SaveConfiguration();
+
+        int deleted = 0;
+        foreach (var rec in _store.All)
+        {
+            if (_library.GetMovie(rec.Id) is { } movie && rec.ClipPath is not null && await _clips.RemoveClipAsync(movie, rec, ct).ConfigureAwait(false))
+            {
+                deleted++;
+            }
+
+            if (rec.Status is ClipStatus.Done or ClipStatus.Queued or ClipStatus.Rendering or ClipStatus.Failed)
+            {
+                rec.Status = ClipStatus.Planned;
+                _store.Save(rec);
+            }
+        }
+
+        return Ok(new { Deleted = deleted });
     }
 
     /// <summary>Deletes this movie's clip (only if the plugin made it).</summary>

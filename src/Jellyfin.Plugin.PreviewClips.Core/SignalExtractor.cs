@@ -77,12 +77,12 @@ public sealed class SignalExtractor
             candidates = audio;
         }
 
-        int audioIndex =
-            candidates.Where(a => preferredAudioLanguage.Length > 0 && a.Lang.Equals(preferredAudioLanguage, StringComparison.OrdinalIgnoreCase))
-                .Select(a => a.Index).Cast<int?>().FirstOrDefault()
-            ?? candidates.Where(a => a.IsDefault).Select(a => a.Index).Cast<int?>().FirstOrDefault()
+        // The track a player would pick on its own: the default one, else the first.
+        int defaultIndex = candidates.Where(a => a.IsDefault).Select(a => a.Index).Cast<int?>().FirstOrDefault()
             ?? candidates.Select(a => a.Index).Cast<int?>().FirstOrDefault()
             ?? -1;
+        int audioIndex = candidates.Where(a => LanguageMatches(a.Lang, preferredAudioLanguage)).Select(a => a.Index).Cast<int?>().FirstOrDefault()
+            ?? defaultIndex;
 
         var chapters = new List<Chapter>();
         if (root.TryGetProperty("chapters", out var chs))
@@ -103,6 +103,7 @@ public sealed class SignalExtractor
             SampleAspect = sar,
             IsHdr = hdr,
             AudioStreamIndex = audioIndex,
+            AudioIsDefault = audioIndex == defaultIndex,
             Chapters = chapters,
         };
     }
@@ -321,6 +322,31 @@ public sealed class SignalExtractor
 
         // Smallest width >= preferred, else the largest available.
         return found.OrderBy(f => f.Item2 >= preferredWidth ? f.Item2 : int.MaxValue - f.Item2).First();
+    }
+
+    /// <summary>True when a stream's language tag ("eng", "en", "English") is the wanted one ("eng").</summary>
+    public static bool LanguageMatches(string tag, string wanted)
+    {
+        if (string.IsNullOrWhiteSpace(tag) || string.IsNullOrWhiteSpace(wanted))
+        {
+            return false;
+        }
+
+        if (tag.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        try
+        {
+            var c = CultureInfo.GetCultureInfo(tag.Length == 3 ? tag[..2] : tag);
+            return c.ThreeLetterISOLanguageName.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+                || c.EnglishName.Equals(tag, StringComparison.OrdinalIgnoreCase) && c.ThreeLetterISOLanguageName.Equals(wanted, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (CultureNotFoundException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Parses "a:b" (ffprobe ratio); 1 when missing, "0:1" or "1:1".</summary>

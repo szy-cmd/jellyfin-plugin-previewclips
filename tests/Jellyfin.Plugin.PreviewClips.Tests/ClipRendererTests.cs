@@ -78,4 +78,14 @@ public class ClipRendererTests
         Assert.Equal(32.0 / 27, Core.SignalExtractor.ParseRatio("32:27"), 6);
         Assert.Equal(1, Core.SignalExtractor.ParseRatio("0:1"));
     }
+
+    [Fact]
+    public void Audio_language_tags_match_english()
+    {
+        Assert.True(Core.SignalExtractor.LanguageMatches("eng", "eng"));
+        Assert.True(Core.SignalExtractor.LanguageMatches("en", "eng"));
+        Assert.False(Core.SignalExtractor.LanguageMatches("ita", "eng"));
+        Assert.False(Core.SignalExtractor.LanguageMatches("", "eng"));
+        Assert.False(Core.SignalExtractor.LanguageMatches("und", "eng"));
+    }
 }

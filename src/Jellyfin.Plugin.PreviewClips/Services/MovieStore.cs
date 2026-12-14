@@ -79,6 +79,9 @@ public sealed class MovieRecord
     /// <summary>Fingerprint of the rendered clip (source + moments + output settings).</summary>
     public string? ClipFingerprint { get; set; }
 
+    /// <summary>Audio track the clip was made with when it isn't the file's default ("a3"), else null.</summary>
+    public string? AudioKey { get; set; }
+
     public string? ClipPath { get; set; }
 
     public double? ClipSizeMb { get; set; }

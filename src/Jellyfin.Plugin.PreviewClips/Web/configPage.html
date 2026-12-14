@@ -45,6 +45,29 @@
                             <input is="emby-input" type="number" id="SegmentCount" min="1" max="8">
                             <div class="fieldDescription" id="segmentHint"></div>
                         </div>
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="ClipAudioLanguage">Audio language</label>
+                            <select is="emby-select" id="ClipAudioLanguage">
+                                <option value="">Keep each file's default track</option>
+                                <option value="eng">English</option>
+                                <option value="jpn">Japanese</option>
+                                <option value="spa">Spanish</option>
+                                <option value="fra">French</option>
+                                <option value="deu">German</option>
+                                <option value="ita">Italian</option>
+                                <option value="por">Portuguese</option>
+                                <option value="rus">Russian</option>
+                                <option value="kor">Korean</option>
+                                <option value="zho">Chinese</option>
+                                <option value="hin">Hindi</option>
+                                <option value="ara">Arabic</option>
+                                <option value="tur">Turkish</option>
+                                <option value="pol">Polish</option>
+                                <option value="nld">Dutch</option>
+                                <option value="swe">Swedish</option>
+                            </select>
+                            <div class="fieldDescription">Used for every clip when the movie has that language; otherwise the file's default track is used.</div>
+                        </div>
                     </div>
 
                     <div class="verticalSection">
@@ -134,6 +157,11 @@
                             <button is="emby-button" type="button" class="raised" id="remakeLater"><span>Later</span></button>
                         </div>
                     </div>
+                    <div class="verticalSection pcs-danger">
+                        <h3 class="sectionTitle">Remove clips</h3>
+                        <p class="fieldDescription">Deletes every preview clip this plugin made (your own trailer files are never touched) and turns automatic clips off until you press Start again. The moments you picked are kept.</p>
+                        <button is="emby-button" type="button" class="raised" id="deleteAll"><span>Delete all preview clips…</span></button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -147,6 +175,8 @@
             .pcs-libs { display: grid; gap: 2px; margin-bottom: .5em; }
             .pcs-advanced summary { cursor: pointer; }
             .pcs-actions { margin-top: 2em; }
+            .pcs-danger { margin-top: 3em; padding-top: 1.5em; border-top: 1px solid rgba(255,255,255,.08); }
+            .pcs-danger .emby-button { background: rgba(204,51,51,.18); color: #ff8a80; margin: 0; }
                 .pcs-remake { margin-top: 1.2em; padding: 1em 1.2em; border-radius: 8px; background: rgba(0, 164, 220, .12); border: 1px solid rgba(0, 164, 220, .45); }
         .pcs-remake p { margin: 0 0 .8em; }
         .pcs-remake-buttons { display: flex; gap: .6em; flex-wrap: wrap; }

@@ -3,7 +3,7 @@ const PLUGIN_ID = 'dbf81048-4d10-43f7-b164-f7dbd0718f30';
 
 const NUMBER_FIELDS = ['ClipLengthSeconds', 'SegmentCount', 'SpoilerLimitPercent', 'MinGapSeconds', 'AudioBitrateKbps', 'FadeSeconds'];
 const BOOL_FIELDS = ['AutoRenderNew', 'SkipCredits', 'SkipIntroSegments', 'NormalizeLoudness', 'CropBlackBars', 'UseHardwareEncoding'];
-const SELECT_FIELDS = ['OutputHeight', 'Quality', 'ExistingTrailers'];
+const SELECT_FIELDS = ['OutputHeight', 'Quality', 'ExistingTrailers', 'ClipAudioLanguage'];
 const MB_PER_SECOND = { 480: 0.12, 720: 0.22, 1080: 0.45, 2160: 1.4 };          // measured on test renders (Balanced)
 const QUALITY_FACTOR = { Small: 0.7, Balanced: 1, High: 1.5 };
 
@@ -58,7 +58,7 @@ export default function (view) {
         Dashboard.showLoadingMsg();
         const [config] = await Promise.all([ApiClient.getPluginConfiguration(PLUGIN_ID), loadLibraries(view)]);
         for (const f of NUMBER_FIELDS) view.querySelector('#' + f).value = config[f];
-        for (const f of SELECT_FIELDS) view.querySelector('#' + f).value = String(config[f]);
+        for (const f of SELECT_FIELDS) view.querySelector('#' + f).value = String(config[f] ?? '');
         for (const f of BOOL_FIELDS) view.querySelector('#' + f).checked = !!config[f];
         view.querySelector('#SkipStartMinutes').value = (config.SkipStartSeconds ?? 180) / 60;
         view.querySelector('#remakePanel').hidden = true;
@@ -71,6 +71,23 @@ export default function (view) {
         view.querySelector('#' + id).addEventListener('change', () => hints(view));
     }
 
+    view.querySelector('#deleteAll').addEventListener('click', async () => {
+        let info;
+        try { info = await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('PreviewClips/DeleteAll', { dryRun: true }), dataType: 'json' }); } catch { return; }
+        if (!info.Count) { Dashboard.alert('There are no preview clips to delete.'); return; }
+        const ok = confirm(`Delete all ${info.Count} preview clips (about ${info.SizeMb} MB)? This can't be undone. Automatic clips are turned off until you press Start again.`);
+        if (!ok) return;
+        Dashboard.showLoadingMsg();
+        try {
+            const r = await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('PreviewClips/DeleteAll'), dataType: 'json' });
+            Dashboard.alert(`Deleted ${r.Deleted} preview clip${r.Deleted === 1 ? '' : 's'}.`);
+        } catch {
+            Dashboard.alert('Deleting failed. See the server log.');
+        } finally {
+            Dashboard.hideLoadingMsg();
+        }
+    });
+
     view.querySelector('#previewClipsForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         Dashboard.showLoadingMsg();
@@ -81,6 +98,7 @@ export default function (view) {
         config.OutputHeight = Number(view.querySelector('#OutputHeight').value);
         config.Quality = view.querySelector('#Quality').value;
         config.ExistingTrailers = view.querySelector('#ExistingTrailers').value;
+        config.ClipAudioLanguage = view.querySelector('#ClipAudioLanguage').value;
         config.SkipStartSeconds = Math.round(Number(view.querySelector('#SkipStartMinutes').value) * 60);
         config.LibraryIds = [...view.querySelectorAll('.pcs-lib:checked')].map((c) => c.value);
         const result = await ApiClient.updatePluginConfiguration(PLUGIN_ID, config);

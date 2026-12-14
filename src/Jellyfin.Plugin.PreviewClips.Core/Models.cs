@@ -83,6 +83,9 @@ public sealed record SourceInfo
     /// <summary>Absolute ffmpeg stream index of the audio track to use, or -1 for none.</summary>
     public int AudioStreamIndex { get; init; } = -1;
 
+    /// <summary>True when that track is the file's own default (so no language choice was needed).</summary>
+    public bool AudioIsDefault { get; init; } = true;
+
     public List<Chapter> Chapters { get; init; } = [];
 }
 

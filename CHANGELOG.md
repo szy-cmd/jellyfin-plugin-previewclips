@@ -2,6 +2,12 @@
 
 Versions are `major.minor.patch.build` (Jellyfin plugin format). Each `## x.y.z.w` section becomes the release notes and the manifest changelog.
 
+## 0.2.0.3 (2026-12-14)
+
+- New setting: audio language for all clips (default English), or keep each file's default track. Changing it offers to re-make only the clips whose audio changes.
+- New: Delete all preview clips (Settings). Removes only files the plugin made and turns automatic clips off until Start is pressed again.
+- Editor: the Sound button shows as unavailable when there is no sound line, and the hint says why.
+
 ## 0.2.0.2 (2026-12-14)
 
 - Editor previews start much faster: on NVIDIA servers frames are decoded and scaled on the card (about 3 s instead of 10+ s for a 4K HDR moment). Abandoned previews stop at once, and a cancelled preview no longer fails the next try.

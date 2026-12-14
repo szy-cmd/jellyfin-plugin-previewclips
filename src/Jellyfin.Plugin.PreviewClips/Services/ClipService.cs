@@ -41,6 +41,11 @@ public sealed class ClipService
     private readonly ConcurrentDictionary<Guid, (string Dir, int TilesX, int TilesY, int Width, double Interval)> _tileDirs = new();
     private readonly ConcurrentDictionary<Guid, SourceInfo> _sources = new();
 
+    private readonly ConcurrentDictionary<Guid, string> _sourceLang = new();
+
+    /// <summary>Language of the audio used in clips (ISO 639-2), "" for each file's default track.</summary>
+    private string ClipAudioLanguage => Config.ClipAudioLanguage ?? string.Empty;
+
     public ClipService(
         MovieStore store,
         ITrickplayManager trickplay,
@@ -114,6 +119,7 @@ public sealed class ClipService
             // Output settings (resolution, quality, ...) may have changed: a clip made with the old ones is out of date.
             if (rec.Status is ClipStatus.Done or ClipStatus.Planned)
             {
+                await SourceAsync(movie, ct).ConfigureAwait(false);   // cached; tells which audio track a clip should use
                 var now = ClipIsCurrent(movie, rec) ? ClipStatus.Done : ClipStatus.Planned;
                 if (now != rec.Status)
                 {
@@ -166,7 +172,16 @@ public sealed class ClipService
 
     /// <summary>Whether the clip on disk matches the current moments and settings.</summary>
     public bool ClipIsCurrent(Movie movie, MovieRecord rec)
-        => rec.ClipFingerprint is not null && rec.ClipFingerprint == Fingerprint(rec, Config.ToClipSettings()) && File.Exists(TrailerPath(movie));
+    {
+        // The audio track wanted now (known once the file was probed this run), else the one the clip was made with.
+        string audio = _sources.TryGetValue(movie.Id, out var src) && src.Path == movie.Path
+            && _sourceLang.TryGetValue(movie.Id, out var l) && l == ClipAudioLanguage ? AudioKey(src) : rec.AudioKey ?? string.Empty;
+        return rec.ClipFingerprint is not null && rec.ClipFingerprint == Fingerprint(rec, Config.ToClipSettings(), audio) && File.Exists(TrailerPath(movie));
+    }
+
+    /// <summary>"" when the clip uses the file's default audio track, else "a{index}".</summary>
+    public static string AudioKey(SourceInfo s)
+        => s.AudioIsDefault || s.AudioStreamIndex < 0 ? string.Empty : "a" + s.AudioStreamIndex.ToString(CultureInfo.InvariantCulture);
 
     private MovieRecord Attention(MovieRecord rec, string reason)
     {
@@ -257,13 +272,15 @@ public sealed class ClipService
     /// <summary>ffprobe facts about the source (cached per run).</summary>
     public async Task<SourceInfo> SourceAsync(Movie movie, CancellationToken ct)
     {
-        if (_sources.TryGetValue(movie.Id, out var s) && s.Path == movie.Path)
+        string lang = ClipAudioLanguage;
+        if (_sources.TryGetValue(movie.Id, out var s) && s.Path == movie.Path && _sourceLang.TryGetValue(movie.Id, out var l) && l == lang)
         {
             return s;
         }
 
-        s = await Extractor.ProbeAsync(movie.Path, string.Empty, ct).ConfigureAwait(false);
+        s = await Extractor.ProbeAsync(movie.Path, lang, ct).ConfigureAwait(false);
         _sources[movie.Id] = s;
+        _sourceLang[movie.Id] = lang;
         return s;
     }
 
@@ -281,7 +298,8 @@ public sealed class ClipService
         var source = await SourceAsync(movie, ct).ConfigureAwait(false);
         string final = TrailerPath(movie);
         string temp = Path.Combine(Path.GetDirectoryName(final)!, "." + Path.GetFileNameWithoutExtension(final) + ".partial.mp4");
-        string fingerprint = Fingerprint(rec, settings);
+        string audioKey = AudioKey(source);
+        string fingerprint = Fingerprint(rec, settings, audioKey);
 
         if (File.Exists(final) && !await IsOursAsync(final, ct).ConfigureAwait(false))
         {
@@ -324,6 +342,7 @@ public sealed class ClipService
         }
 
         rec.ClipFingerprint = fingerprint;
+        rec.AudioKey = audioKey.Length > 0 ? audioKey : null;
         rec.ClipPath = final;
         rec.ClipSizeMb = Math.Round(new FileInfo(final).Length / 1048576.0, 1);
         rec.RenderedUtc = DateTime.UtcNow;
@@ -432,7 +451,7 @@ public sealed class ClipService
     }
 
     /// <summary>Changes whenever the clip would come out different.</summary>
-    public static string Fingerprint(MovieRecord rec, ClipSettings s) => Hash(string.Join(
+    public static string Fingerprint(MovieRecord rec, ClipSettings s, string audioKey = "") => Hash(string.Join(
         '|',
         rec.SourceSize,
         rec.SourceModifiedUtc.Ticks,
@@ -442,7 +461,7 @@ public sealed class ClipService
         s.AudioBitrateKbps,
         s.NormalizeLoudness,
         s.FadeSeconds,
-        s.CropBlackBars));
+        s.CropBlackBars) + (audioKey.Length > 0 ? "|" + audioKey : string.Empty));
 
     private static string Hash(string text)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();

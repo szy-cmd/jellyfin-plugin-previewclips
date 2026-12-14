@@ -63,6 +63,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Cut away black bars baked into the picture.</summary>
     public bool CropBlackBars { get; set; } = true;
 
+    /// <summary>Audio language for every clip (ISO 639-2, e.g. "eng"); empty keeps each file's default track.</summary>
+    public string ClipAudioLanguage { get; set; } = "eng";
+
     /// <summary>Use the NVIDIA GPU when Jellyfin's own transcoding is set to NVENC.</summary>
     public bool UseHardwareEncoding { get; set; } = true;
 
